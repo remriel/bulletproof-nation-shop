@@ -219,10 +219,8 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
   video.addEventListener('play', update);
   video.addEventListener('pause', update);
   toggle.addEventListener('click', () => video.paused ? video.play().catch(update) : video.pause());
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    video.autoplay = false;
-    video.pause();
-  }
+  video.autoplay = true;
+  video.play().catch(update);
   update();
 })();
 </script>
