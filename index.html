@@ -182,6 +182,12 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .toast.show{transform:translate(-50%,0)}
 .toast b{color:var(--red)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Silent campaign film */
+.campaign-film{position:relative;background:#000;border-bottom:3px solid var(--bone)}
+.campaign-film video{display:block;width:100%;height:auto;max-height:78vh;aspect-ratio:16/9;object-fit:contain;background:#000}
+.campaign-film button{position:absolute;right:12px;bottom:12px;min-width:44px;min-height:44px;border:1px solid var(--bone);background:var(--black);color:var(--bone);font:11px "Space Mono",monospace;text-transform:uppercase;padding:0 12px}
+
 </style>
 </head>
 <body>
@@ -195,6 +201,32 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
   </div>
   <button class="cartbtn" id="openCart" aria-label="Open bag">Bag <span class="cartcount" id="cartCount">0</span></button>
 </nav>
+
+<section class="campaign-film" aria-label="Bulletproof Nation campaign film">
+  <video id="campaign-video" src="bulletproof-hero-silent.mp4" autoplay muted loop playsinline preload="metadata" aria-label="Silent Bulletproof Nation campaign film"></video>
+  <button id="campaign-toggle" type="button" aria-label="Pause campaign film">Pause</button>
+</section>
+<script>
+(() => {
+  const video = document.getElementById('campaign-video');
+  const toggle = document.getElementById('campaign-toggle');
+  video.muted = true;
+  video.defaultMuted = true;
+  const update = () => {
+    toggle.textContent = video.paused ? 'Play' : 'Pause';
+    toggle.setAttribute('aria-label', video.paused ? 'Play campaign film' : 'Pause campaign film');
+  };
+  video.addEventListener('play', update);
+  video.addEventListener('pause', update);
+  toggle.addEventListener('click', () => video.paused ? video.play().catch(update) : video.pause());
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    video.autoplay = false;
+    video.pause();
+  }
+  update();
+})();
+</script>
+
 
 <header class="hero">
   <div class="hero-copy">
