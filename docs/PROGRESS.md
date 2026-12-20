@@ -12,3 +12,5 @@ Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No V
 - 2026-12-20 | Codex | Restore storefront to 42daf6d, two Pages releases before f27d747. All site files match the target. JS syntax passed. Verify Pages after merge.
 
 - 2026-12-20 | Codex | Inline pixel chase from 1cc1a5f. Hero meetup, Rack row triggers, motorcycle jump, Camaro decoy and footer showdown. No storefront layout changes. Local Chromium 320/390/768/1440 simulated animation clock checked row progression, rewind, Lookbook expansion and Motion. Node syntax passed. Verify Pages on merge.
+
+- 2026-12-20 | Codex | PR 26 deployed. At 1366px the visible footer could cut the decoy short. Restrict showdown to the scroll limit. Four-width checks passed.

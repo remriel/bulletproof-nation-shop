@@ -132,7 +132,7 @@
     const line=scrollY+innerHeight*.74;
     let next=1;
     stops.forEach(({y,name},i)=>{
-      if(name==='showdown'?end||y<scrollY+innerHeight*.91:y<=line)next=i+2;
+      if(name==='showdown' ? end : y<=line)next=i+2;
     });
     target=next;
     roam.dataset.cue=target===1?'meet':stops[target-2].name;
