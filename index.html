@@ -197,6 +197,9 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 #bpn-roam{position:fixed;inset:0;pointer-events:none;z-index:9990;overflow:hidden}
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
+@keyframes bpnflash{0%,49%{opacity:1}50%,100%{opacity:.08}}
+.bpn-fr{animation:bpnflash .56s steps(1,end) infinite}
+.bpn-fb{animation:bpnflash .56s steps(1,end) infinite reverse}
 
 </style>
 <link rel="stylesheet" href="rack.css">
@@ -516,45 +519,52 @@ renderGrid(); renderCart();
 <script>
 (function(){
   
-  var K="#14100e",R="#c8102e",B="#f2ead8",C="#9aa0a3",W="#0a0a0a",H="#d8d2c4",U="#2456c8",D="#232323";
+  var K="#14100e",R="#c8102e",B="#f2ead8",C="#9aa0a3",W="#0a0a0a",H="#d8d2c4",U="#2456c8",D="#232323",T="#3d5a66",S="#c9ced1",O="#101010",Y="#ffd76a",F="#ff2a2a",G="#2a6bff";
   var bike=[
-"........................",
-".............KK.........",
-"............K..K........",
-"...........K...KKK......",
-"..........KK.KK...K.....",
-".....RRRRRRRRR..........",
-"....R..K....K..KKK......",
-"...R..WW......WW..K.....",
-"......W..W....W..W......",
-".......WW......WW......."];
+"..............................",
+".............KK...............",
+"............K..K..............",
+"...........K....KK............",
+"..........KK..K...K...........",
+"......RRRRRRRR.....K..........",
+".....R..KKKKK...SSSS..........",
+"....R..O....O......S..........",
+"...O..OO....OO....O...........",
+"......O..O..O..O..............",
+".......OO....OO...............",
+".............................."];
   var camaro=[
-"............................",
-"...........DDDDDD...........",
-"..........D......D..........",
-".........DDDDDDDDDD.........",
-"....DDDDDDDDDDDDDDDDDDD.....",
-"...DDDDDDDDDDDDDDDDDDDDDD...",
-"..DDDDDDDDDDDDDDDDDDDDDDDD..",
-"..D..WW..............WW..D..",
-".....W..W............W..W...",
-"......WW..............WW...."];
+"....................................",
+"...............TTTTTT...............",
+"..............T......T..............",
+".............TTTTTTTTTT.............",
+".......RRRRRRRRRRRRRRRRRR...........",
+".....RRRRRRRRRRRRRRRRRRRRRRR........",
+"....RRRRRRRRRRRRRRRRRRRRRRRRR.......",
+"..RRRRRRRRRRRRRRRRRRRRRRRRRRRRR.....",
+"..OR..........................RY....",
+"..SSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....",
+"....OOOO..................OOOO......",
+"....OHHO..................OHHO......",
+"....OOOO..................OOOO......"];
   var police=[
-".............RRUU...........",
-".............RRUU...........",
-"...........DDDDDD...........",
-"..........D......D..........",
-".........DDDDDDDDDD.........",
-"....DDDDDDBBBBBBDDDDDDDD....",
-"...DDDDDDBBBBBBBBDDDDDDDDD..",
-"..DDDDDDBBBBBBBBDDDDDDDDDD..",
-"..D..WW..............WW..D..",
-".....W..W............W..W...",
-"......WW..............WW...."];
-  var pal={"K":K,"R":R,"B":B,"C":C,"W":W,"H":H,"U":U,"D":D};
+"................1122................",
+"...............TTTTTT...............",
+"..............T......T..............",
+".............TTTTTTTTTT.............",
+".......KKKKKKKBBBBBBKKKKKKK.........",
+".....KKKKKKKKKBBBBBBKKKKKKKKK.......",
+"....KKKKKKKKKKBBBBBBKKKKKKKKKK......",
+"..KKKKKKKKKKKKBBBBBBKKKKKKKKKKKK....",
+"..ORKKKKKKKKKKBBBBBBKKKKKKKKKKKY....",
+"..SSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....",
+"....OOOO..................OOOO......",
+"....OHHO..................OHHO......",
+"....OOOO..................OOOO......"];
+  var pal={"K":K,"R":R,"B":B,"C":C,"W":W,"H":H,"U":U,"D":D,"T":T,"S":S,"O":O,"Y":Y,"1":F,"2":G};
   function svg(rows,scale){
     var h=rows.length,w=rows[0].length,out='<svg width="'+(w*scale)+'" height="'+(h*scale)+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">';
-    for(var y=0;y<h;y++){for(var x=0;x<w;x++){var c=rows[y][x];if(c!=="."&&pal[c]){out+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+pal[c]+'"/>';}}}
+    for(var y=0;y<h;y++){for(var x=0;x<w;x++){var c=rows[y][x];if(c!=="."&&pal[c]){var cls=c==="1"?" class=\"bpn-fr\"":c==="2"?" class=\"bpn-fb\"":"";out+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+pal[c]+'"'+cls+'/>';}}}
     return out+"</svg>";
   }
   var layerEl=document.getElementById("bpn-roam");
