@@ -1,7 +1,6 @@
 (() => {
   const $ = s => document.querySelector(s);
   const button = $('#motion');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const cast = [false,true].map(dark => {
     const c = document.createElement('canvas');
     c.width = 20;
@@ -148,8 +147,7 @@
   [document.body,$('.hero'),$('.shop-head'),...cards].forEach(e=>observer.observe(e));
   document.addEventListener('visibilitychange',syncAnimation);
   measure();
-  // Honor OS changes immediately; a person can explicitly turn motion back on.
-  motion(!reduce.matches);
-  reduce.addEventListener('change',()=>motion(!reduce.matches));
+  // Pixel motion is on by default; the nav button can turn it off.
+  motion(true);
   button.addEventListener('click',()=>motion(!motionEnabled));
 })();
