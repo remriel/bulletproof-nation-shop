@@ -21,3 +21,5 @@ Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No V
 - 2026-12-20 | Codex | Scroll now selects rows only. Fixed 0.42 scene units/sec, 24px reversal buffer. Compared 95 frames with stationary and rapid scrolling at 390 and 1440. Four widths tested for progression and rewind.
 
 - 2026-12-20 | Codex | Continuous rounded laps around each active Rack card at 108 CSS px/s. Elapsed time drives the laps. At 320, 390, 768 and 1440px local Chromium verified all four sides of all six cards. Fixed-clock scroll comparison passed at 390/1440.
+
+- 2026-12-20 | Codex | Continuous page route with individual vehicle positions. Depart and rejoin via card edges, no opacity handoffs or fast-forward. Chromium simulated 60ms frames at 320/390/768/1440 across all cards, reversals, expanded Lookbook, footer and return. Under 7px per frame, no fades. Fixed-clock scroll comparison passed.
