@@ -134,6 +134,13 @@ footer{border-top:3px solid var(--bone);padding:30px 16px 40px;background:var(--
 .foot-in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:flex-start}
 .foot-big{font-family:"Bebas Neue",sans-serif;font-size:clamp(40px,7vw,64px);line-height:.85}
 .foot-big .r{color:var(--red)}
+/* Seamless footer ticker, extracted from the original Dec 14 noir pixel reel. */
+.footer-pixel-ticker{--ticker-height:clamp(48px,6vw,78px);--ticker-width:calc(var(--ticker-height)*860/116);position:relative;overflow:hidden;height:calc(var(--ticker-height) + 18px);margin:-30px -16px 28px;background:#080b14;border-bottom:2px solid #304e98;display:flex;align-items:center}
+.footer-pixel-track{height:var(--ticker-height);width:100%;background-image:url('footer-pixel-ticker.png');background-repeat:repeat-x;background-size:var(--ticker-width) var(--ticker-height);background-position:0 center;image-rendering:pixelated;animation:footerPixelTicker 8s linear infinite}
+@keyframes footerPixelTicker{from{background-position:0 center}to{background-position:calc(-1 * var(--ticker-width)) center}}
+body.still .footer-pixel-track{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.footer-pixel-track{animation:none}}
+
 footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);letter-spacing:.08em;line-height:1.7;margin:0;max-width:52ch}
 
 /* modal + drawer */
@@ -289,6 +296,9 @@ body.still #bpn-roam{display:none}
 </main>
 
 <footer>
+  <div class="footer-pixel-ticker" role="img" aria-label="Bulletproof Nation">
+    <div class="footer-pixel-track" aria-hidden="true"></div>
+  </div>
   <div class="foot-in">
     <div class="foot-big">BULLETPROOF<br><span class="r">NATION</span></div>
     <p>KEEP YOUR DISTANCE.</p>
