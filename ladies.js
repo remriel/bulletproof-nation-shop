@@ -57,26 +57,19 @@
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
-  let path=[], duration=0, elapsed=0, clock=0, last=0, frame=0, measuring=0, motionEnabled=true, routeWidth=0;
+  let lanes=[], elapsed=6000, clock=0, last=0, frame=0, measuring=0, motionEnabled=true, routeWidth=0;
+  // Each vehicle/character pair has its own continuously generated route.
+  const tracks=Array.from({length:3},()=>({path:[],sweep:1,horizontals:0}));
   // Route coordinates represent the actual viewport boundaries (0 and width).
   // Project each sprite's own footprint onto that full span, not a card inset.
   const edgeX=(x,left,right=left)=>left+clamp(x/Math.max(1,routeWidth))*Math.max(0,routeWidth-left-right);
   const random=(min,max)=>min+Math.random()*(max-min);
-  const mod=(n,m)=>((n%m)+m)%m;
   const mix=(a,b,t)=>a+(b-a)*t;
   const clamp=n=>Math.max(0,Math.min(1,n));
   function measure(){
-    const fraction=duration?(elapsed%(2*duration))/(2*duration):0;
-    path=[];
-    duration=0;
-    function to(x,y,name,action='run'){
-      const prev=path[path.length-1];
-      if(prev) duration+=action==='jump'?540:action==='land'?130:
-        Math.max(200,Math.hypot(x-prev.x,y-prev.y)/(action==='climb'?.26:.34));
-      path.push({x,y,name,action,time:duration});
-      if(action==='jump') to(x,y,name,'land');
-    }
+    const oldWidth=routeWidth;
     routeWidth=document.documentElement.clientWidth;
+    if(!routeWidth)return;
     const lines=[];
     const boundary=(el,edge,name)=>{
       if(!el||!el.getClientRects().length)return;
@@ -104,29 +97,71 @@
     // Multiple cards in a row share one lane; skip nearly coincident lines.
     // Every horizontal leg spans the entire screen, every vertical leg is
     // exactly on a screen edge. No diagonal or interior vertical shortcuts.
-    const lanes=lines.sort((a,b)=>a.y-b.y).filter((line,i,all)=>i===0||line.y-all[i-1].y>=36);
-    let edge=0;
-    lanes.forEach((line,i)=>{
-      if(i===0)to(edge,line.y,line.name);
-      else to(edge,line.y,line.name,'climb');
-      edge=edge===0?routeWidth:0;
-      to(edge,line.y,line.name);
-    });
+    const nextLanes=lines.sort((a,b)=>a.y-b.y).filter((line,i,all)=>i===0||line.y-all[i-1].y>=36);
+    if(nextLanes.length<2)return;
+    const changed=oldWidth!==routeWidth||JSON.stringify(lanes)!==JSON.stringify(nextLanes);
+    lanes=nextLanes;
+    if(changed){
+      // Preserve the route's current progress on resize/rotation. Reattach
+      // existing nodes to the corresponding measured border at the new size.
+      for(const track of tracks){
+        if(!track.path.length){
+          track.path.push({x:0,y:lanes[0].y,name:lanes[0].name,action:'run',time:0});
+        }else{
+          for(const p of track.path){
+            const line=lanes.find(l=>l.name===p.name)||lanes.reduce((best,l)=>Math.abs(l.y-p.y)<Math.abs(best.y-p.y)?l:best);
+            p.x=p.x===0?0:routeWidth;p.y=line.y;p.name=line.name;
+          }
+        }
+      }
+    }
     const roam=document.getElementById('bpn-roam');
     if(roam)roam.style.height=document.documentElement.scrollHeight+'px';
-    elapsed=fraction*duration*2;
     paint();
   }
-  // Both actors and vehicles use the same measured, responsive page route.
-  function sample(cycle){
-    cycle=mod(cycle,duration*2);
-    const back=cycle>duration, t=back?duration*2-cycle:cycle;
+  // A ladder graph: rungs are actual content borders; rails are viewport
+  // edges. Decisions are made at nodes only. No fixed snake or diagonal turn.
+  function extend(track,until){
+    const path=track.path;
+    while(path[path.length-1].time<until){
+      const a=path[path.length-1], prev=path[path.length-2];
+      const i=lanes.findIndex(l=>l.name===a.name);
+      const arrivedHorizontal=prev&&a.x!==prev.x;
+      let cross=!prev;
+      if(prev){
+        // A small chance of doubling back across a border. On a rail, mostly
+        // cross the next rung, but sometimes continue past it or change level.
+        cross=arrivedHorizontal
+          ?track.horizontals<2&&Math.random()<.17
+          :Math.random()<.72;
+      }
+      if(cross){
+        track.horizontals++;
+        const x=a.x===0?routeWidth:0;
+        path.push({x,y:a.y,name:a.name,action:'run',time:a.time+Math.max(200,Math.abs(x-a.x)/.34)});
+      }else{
+        track.horizontals=0;
+        if(i<=0)track.sweep=1;
+        else if(i>=lanes.length-1)track.sweep=-1;
+        else if(arrivedHorizontal&&Math.random()<.19)track.sweep*=-1;
+        const next=lanes[i+track.sweep];
+        path.push({x:a.x,y:next.y,name:next.name,action:'climb',time:a.time+Math.max(200,Math.abs(next.y-a.y)/.26)});
+      }
+    }
+    // Keep enough history for vehicle delays and dismount offsets.
+    while(path.length>3&&path[1].time<elapsed-30000)path.shift();
+  }
+  function sample(track,cycle){
+    extend(track,cycle+1200);
+    const path=track.path;
+    const t=Math.max(path[0].time,cycle);
     const j=path.findIndex((p,k)=>k>0&&p.time>=t);
-    const a=path[Math.max(0,j-1)], b=path[j<1?path.length-1:j];
+    const a=path[Math.max(0,j-1)],b=path[j<1?path.length-1:j];
     const f=b.time>a.time?clamp((t-a.time)/(b.time-a.time)):0;
-    const smooth=b.action==='climb'?f*f*(3-2*f):f;
-    const dx=b.x-a.x, dy=b.y-a.y;
-    return {a,b,f,t,back,dx,dy,x:mix(a.x,b.x,smooth),y:mix(a.y,b.y,smooth),dir:(dx<0?-1:1)*(back?-1:1),lift:b.action==='jump'?104*f*(1-f):0};
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const action=dy!==0?'climb':'run';
+    const smooth=action==='climb'?f*f*(3-2*f):f;
+    return {a,b:{...b,action},f,t,back:false,dx,dy,x:mix(a.x,b.x,smooth),y:mix(a.y,b.y,smooth),dir:dx<0?-1:1,lift:0};
   }
   function seatArt(veh,i){
     if(veh._seat)return veh._seat;
@@ -161,11 +196,13 @@
     svg.append(group);veh._seat=group;return group;
   }
   function paint(){
-    if(!duration||path.length<2||!routeWidth)return;
+    if(lanes.length<2||!routeWidth)return;
     const fleet=window.bpnFleet||[];
-    fleet.forEach(veh=>{
-      const cycle=mod(elapsed*veh.factor+veh.lag,duration*2);
-      const {a,b,f,back,dx:dxs,dy:dys}=sample(cycle);
+    fleet.forEach((veh,i)=>{
+      const track=tracks[i];
+      if(!track)return;
+      const cycle=elapsed+veh.lag;
+      const {a,b,f,back,dx:dxs,dy:dys}=sample(track,cycle);
       const adx=Math.abs(dxs), ady=Math.abs(dys), tot=adx+ady;
       const hShare=tot>0?adx/tot:1;
       const dirx=dxs*(back?-1:1), diry=dys*(back?-1:1);
@@ -201,7 +238,8 @@
         person.phase=hasVehicle?veh.lag+(i===0?220:-200):i*1150;
         person.until=clock+random(3000,7000);
       }
-      const foot=sample(elapsed+person.phase);
+      const track=tracks[i];
+      const foot=sample(track,elapsed+person.phase);
       const footX=edgeX(foot.x,20);
       let x=footX,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
       const seat=hasVehicle?seatArt(veh,i):null;
@@ -223,7 +261,7 @@
             person.state='ride';person.until=clock+random(2500,6000);
           }
         }else if(person.state==='ride'){
-          if(clock>=person.until&&veh._rot===0&&Math.abs(sample(veh._cycle).dy)<2){
+          if(clock>=person.until&&veh._rot===0&&Math.abs(sample(track,veh._cycle).dy)<2){
             // Rejoin the same route at the vehicle's present position, not the
             // abandoned pre-ride location. Exit slightly ahead or behind.
             person.phase=veh._cycle-elapsed+(Math.random()<.5?-180:220);
@@ -232,7 +270,7 @@
         }
         if(person.state==='exit'){
           const f=clamp((clock-person.start)/650);
-          const target=sample(elapsed+person.phase);
+          const target=sample(track,elapsed+person.phase);
           x=mix(seatX,edgeX(target.x,20),f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
           dir=target.dir;act=f>.86?'land':'jump';
           if(i===1&&f<.5)clip=Math.max(0,Math.min(60,y-roofY));
@@ -259,10 +297,10 @@
     frame=0;
     if(!motionEnabled||document.hidden)return;
     if(!last)last=now;
-    if(now-last>=30&&duration){
+    if(now-last>=30&&lanes.length>1){
       const dt=Math.min(80,now-last);
       clock+=dt;
-      elapsed=(elapsed+dt)%(2*duration);
+      elapsed+=dt;
       last=now;
       paint();
     }
