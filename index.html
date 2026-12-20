@@ -585,7 +585,7 @@ renderGrid(); renderCart();
     layerEl.appendChild(el);
     return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
   }
-  var fleet=[make(bike,3,62.4,0),make(camaro,3,52,170),make(police,3,52,360)];
+  var fleet=[make(bike,2.55,62.4,0),make(camaro,2.55,52,170),make(police,2.55,52,360)];
   document.addEventListener("restartFleet",()=>requestAnimationFrame(frame));
   var M=4;
   function frame(now){
