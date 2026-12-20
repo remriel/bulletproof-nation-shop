@@ -262,6 +262,18 @@ body{font-family:var(--editorial-body)}
 .hero-kicker{letter-spacing:.06em}
 :focus-visible{outline:2px solid var(--red);outline-offset:3px;box-shadow:none!important}
 </style>
+<style>
+/* Compact editorial CTAs: 65% of the previous visual height and horizontal padding.
+   The transparent link retains a 44px touch target. */
+.hero .hero-ctas{gap:8px;align-items:center}
+.hero .hero-ctas .btn,.hero .hero-ctas .btn:hover,.hero .hero-ctas .btn:active{flex:0 0 auto;min-height:44px;min-width:44px;padding:0;border:0;background:none;box-shadow:none;transform:none;color:var(--bone);font-family:var(--editorial-heading);font-weight:600;font-size:10px;letter-spacing:.06em;line-height:1.2}
+.hero-cta-label{display:flex;align-items:center;justify-content:center;min-height:33.8px;padding:0 15.6px;border:2px solid #ede6da;background:#0c0b0b;color:#ede6da;white-space:nowrap;transition:background-color .12s steps(2,end),color .12s steps(2,end),border-color .12s steps(2,end)}
+.hero .btn.solid .hero-cta-label{background:#d92323;border-color:#d92323;color:#ede6da}
+.hero .btn:hover .hero-cta-label,.hero .btn:focus-visible .hero-cta-label{background:#ede6da;border-color:#ede6da;color:#0c0b0b}
+.hero .btn:active .hero-cta-label{background:#0c0b0b;border-color:#d92323;color:#ede6da}
+@media(max-width:759px){.hero .hero-ctas .btn{font-size:9px}.hero-cta-label{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){.hero-cta-label{transition:none}}
+</style>
 </head>
 <body>
 
@@ -284,8 +296,8 @@ body{font-family:var(--editorial-body)}
     
     
     <div class="hero-ctas">
-      <a class="btn solid" href="#shop">See the designs</a>
-      <a class="btn ghost" href="#lookbook">See them worn</a>
+      <a class="btn solid" href="#shop"><span class="hero-cta-label">See the designs</span></a>
+      <a class="btn ghost" href="#lookbook"><span class="hero-cta-label">See them worn</span></a>
     </div>
     
   </div>
