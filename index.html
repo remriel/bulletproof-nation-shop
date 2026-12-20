@@ -25,6 +25,7 @@ a{color:inherit}
 .mono{font-family:"Space Mono",monospace}
 
 /* announcement + nav */
+.announce[hidden]{display:none}
 .announce{background:var(--red);color:#fff;text-align:center;font-family:"Space Mono",monospace;font-size:12px;letter-spacing:.14em;padding:9px 12px;text-transform:uppercase}
 nav.top{position:sticky;top:0;z-index:40;background:var(--black);border-bottom:3px solid var(--bone);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
 .wordmark{line-height:.82;font-family:"Bebas Neue",sans-serif;font-size:26px;letter-spacing:.04em}
@@ -210,7 +211,7 @@ body.still #bpn-roam{display:none}
 </head>
 <body>
 
-<div class="announce">Drop 01 · Original garment designs</div>
+<div class="announce" hidden>Drop 01 · Original garment designs</div>
 
 <nav class="top" aria-label="Shop">
   <div class="wordmark" aria-label="Bulletproof Nation"><span>BULLETPROOF</span><span class="r">NATION</span></div>
@@ -226,13 +227,13 @@ body.still #bpn-roam{display:none}
   <div class="hero-copy">
     <p class="hero-kicker">Women-led · Indie · Noir — Drop 01</p>
     <h1>BULLET<br><span class="outline">PROOF</span><br><span class="red">NATION</span></h1>
-    <p class="hero-sub">The original Bulletproof Nation tees. See the artwork on each garment, from the stacked wordmark to the tiger and rose.</p>
-    <p class="hero-meta">ORIGINAL MOCKUPS · FRONT AND BACK VIEWS</p>
+    
+    
     <div class="hero-ctas">
       <a class="btn solid" href="#shop">See the designs</a>
       <a class="btn ghost" href="#lookbook">See them worn</a>
     </div>
-    <div class="hero-tag">The Mark — <b>Crimson Tee</b> · The Relic</div>
+    
   </div>
 </header>
 <script>
@@ -290,7 +291,7 @@ body.still #bpn-roam{display:none}
 <footer>
   <div class="foot-in">
     <div class="foot-big">BULLETPROOF<br><span class="r">NATION</span></div>
-    <p>DROP 01 · ORIGINAL GARMENT DESIGNS.<br><br>KEEP YOUR DISTANCE.</p>
+    <p>KEEP YOUR DISTANCE.</p>
   </div>
 </footer>
 
