@@ -68,13 +68,15 @@ nav.top{position:sticky;top:0;z-index:40;background:var(--black);border-bottom:3
   .hero h1{font-size:clamp(100px,15vw,190px)}
 }
 
-/* marquee */
-.marquee{background:var(--bone);color:var(--black);border-bottom:3px solid var(--black);overflow:hidden;white-space:nowrap;padding:10px 0}
-.marquee-track{display:inline-block;font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:.08em;animation:mq 26s linear infinite}
-.marquee-track span{margin:0 14px}
-.marquee-track .r{color:var(--crimson)}
-@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.marquee-track{animation:none}}
+/* Inverse pixel marquee: crisp bitmap type, continuous one-tile loop. */
+.marquee{background:var(--bone);color:var(--black);border-bottom:3px solid var(--black);overflow:hidden}
+.top-pixel-ticker{--top-tile:1530px;--top-height:33px;--top-duration:30.6s;display:flex;align-items:center;width:100%;height:calc(var(--top-height) + 16px);padding:0;border:0;border-radius:0;overflow:hidden;background:var(--bone);color:var(--black);text-align:left}
+.top-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--top-tile));height:var(--top-height);background:url('top-pixel-marquee.svg') repeat-x left center / var(--top-tile) var(--top-height);image-rendering:pixelated;will-change:transform;animation:topPixelScroll var(--top-duration) linear infinite}
+@keyframes topPixelScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--top-tile)),0,0)}}
+.top-pixel-ticker[aria-pressed="true"] .top-pixel-track{animation-play-state:paused}
+.top-pixel-ticker:focus-visible{outline:2px solid var(--red);outline-offset:-3px}
+@media(max-width:480px){.top-pixel-ticker{--top-tile:1020px;--top-height:22px;--top-duration:20.4s}}
+
 
 /* shop */
 .shop{background:var(--paper);color:var(--black);padding:34px 16px 54px}
@@ -259,7 +261,9 @@ body.still #bpn-roam{display:none}
 })();
 </script>
 
-<div class="marquee" aria-hidden="true"><div class="marquee-track" id="mq"></div></div>
+<div class="marquee">
+  <button class="top-pixel-ticker" type="button" aria-label="Pause scrolling Bulletproof Nation, Drop 01, Original garment designs, Keep your distance" aria-pressed="false" title="Pause or resume scrolling banner"><span class="top-pixel-track" aria-hidden="true"></span></button>
+</div>
 
 <main>
 <section class="shop" id="shop" aria-label="Original garment designs">
@@ -520,10 +524,15 @@ document.getElementById("copyOrder").addEventListener("click",function(){
   } else { showToast("Copy isn't available in this browser."); }
 });
 
-/* marquee */
+/* Pixel marquee pause/resume, separate from the sprite control. */
 (function(){
-  var seq="BULLETPROOF NATION <span class='r'>★</span> DROP 01 <span class='r'>★</span> ORIGINAL GARMENT DESIGNS <span class='r'>★</span> KEEP YOUR DISTANCE <span class='r'>★</span> ";
-  document.getElementById("mq").innerHTML=seq.repeat(4)+seq.repeat(4);
+  const ticker=document.querySelector('.top-pixel-ticker');
+  const words=' scrolling Bulletproof Nation, Drop 01, Original garment designs, Keep your distance';
+  ticker.addEventListener('click',()=>{
+    const paused=ticker.getAttribute('aria-pressed')!=='true';
+    ticker.setAttribute('aria-pressed',String(paused));
+    ticker.setAttribute('aria-label',(paused?'Resume':'Pause')+words);
+  });
 })();
 
 document.querySelectorAll('a[href="#lookbook"]').forEach(function(link){
