@@ -140,7 +140,7 @@
   // One persistent cursor per sprite. Only elapsed time moves it. The
   // selected row determines whether to take the next exit or keep lapping.
   const drivers=fleet.map((v,i)=>({v,i,row:0,d:0,x:0,y:0,angle:0,link:null,
-    speed:[112,108,104,100][i]}));
+    speed:[112,108,104,100][i]*1.4,up:1}));
   const routeFor=(row,i)=> {
     const panes=stops[row].panes;
     // Keep each rider and its pursuer in the same column when possible.
@@ -234,7 +234,7 @@
     let budget=a.speed*dt;
     const turn=(angle)=>{
       const diff=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));
-      a.angle+=Math.max(-dt*6,Math.min(dt*6,diff));
+      a.angle+=Math.max(-dt*8.4,Math.min(dt*8.4,diff));
     };
     if(!a.link&&!stops[a.row].panes){
       [a.x,a.y]=dock(a.i,a.row);
@@ -275,7 +275,11 @@
   }
   function drawDriver(a){
     const {v,x,y,angle}=a;
-    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+angle+'rad)';
+    // Keep the nose aligned with travel and the wheels below the roof.
+    // Hold the previous orientation on vertical rails to avoid flicker.
+    const horizontal=Math.cos(angle);
+    if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
+    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+a.up+')';
     const pane=!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0;
     v.el.dataset.pane=String(pane);
   }
