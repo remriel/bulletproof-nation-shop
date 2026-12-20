@@ -70,12 +70,12 @@ nav.top{position:sticky;top:0;z-index:40;background:var(--black);border-bottom:3
 
 /* Inverse pixel marquee: crisp bitmap type, continuous one-tile loop. */
 .marquee{background:var(--bone);color:var(--black);border-bottom:3px solid var(--black);overflow:hidden}
-.top-pixel-ticker{--top-tile:1530px;--top-height:33px;--top-duration:30.6s;display:flex;align-items:center;width:100%;height:calc(var(--top-height) + 16px);padding:0;border:0;border-radius:0;overflow:hidden;background:var(--bone);color:var(--black);text-align:left}
+.top-pixel-ticker{--top-tile:1224px;--top-height:26.4px;--top-duration:24.48s;display:flex;align-items:center;width:100%;height:calc(var(--top-height) + 16px);padding:0;border:0;border-radius:0;overflow:hidden;background:var(--bone);color:var(--black);text-align:left}
 .top-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--top-tile));height:var(--top-height);background:url('top-pixel-marquee.svg') repeat-x left center / var(--top-tile) var(--top-height);image-rendering:pixelated;will-change:transform;animation:topPixelScroll var(--top-duration) linear infinite}
 @keyframes topPixelScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--top-tile)),0,0)}}
 .top-pixel-ticker[aria-pressed="true"] .top-pixel-track{animation-play-state:paused}
 .top-pixel-ticker:focus-visible{outline:2px solid var(--red);outline-offset:-3px}
-@media(max-width:480px){.top-pixel-ticker{--top-tile:1020px;--top-height:22px;--top-duration:20.4s}}
+@media(max-width:480px){.top-pixel-ticker{--top-tile:816px;--top-height:17.6px;--top-duration:16.32s}}
 
 
 /* shop */
@@ -138,12 +138,12 @@ footer{border-top:3px solid var(--bone);padding:30px 16px 40px;background:var(--
 .foot-big .r{color:var(--red)}
 /* The footer itself is an independently scrolling, seamless pixel ticker. */
 body > footer{padding:0;border-top:2px solid var(--red);background:var(--black)}
-.footer-pixel-ticker{--ticker-height:33px;--ticker-width:420px;--ticker-duration:8.4s;position:relative;display:flex;align-items:center;overflow:hidden;width:100%;height:calc(var(--ticker-height) + 16px);margin:0;padding:0;border:0;border-radius:0;background:var(--black);cursor:pointer;text-align:left}
+.footer-pixel-ticker{--ticker-height:26.4px;--ticker-width:336px;--ticker-duration:6.72s;position:relative;display:flex;align-items:center;overflow:hidden;width:100%;height:calc(var(--ticker-height) + 16px);margin:0;padding:0;border:0;border-radius:0;background:var(--black);cursor:pointer;text-align:left}
 .footer-pixel-track{display:block;flex:0 0 auto;height:var(--ticker-height);width:calc(100% + var(--ticker-width));background-image:url('footer-pixel-marquee.svg');background-repeat:repeat-x;background-size:var(--ticker-width) var(--ticker-height);background-position:left center;image-rendering:pixelated;will-change:transform;animation:footerPixelTicker var(--ticker-duration) linear infinite;animation-play-state:running;filter:none;box-shadow:none}
 @keyframes footerPixelTicker{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--ticker-width)),0,0)}}
 .footer-pixel-ticker[aria-pressed="true"] .footer-pixel-track{animation-play-state:paused}
 .footer-pixel-ticker:focus-visible{outline:2px solid var(--bone);outline-offset:-3px}
-@media(max-width:480px){.footer-pixel-ticker{--ticker-height:22px;--ticker-width:280px;--ticker-duration:5.6s}}
+@media(max-width:480px){.footer-pixel-ticker{--ticker-height:17.6px;--ticker-width:224px;--ticker-duration:4.48s}}
 footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);letter-spacing:.08em;line-height:1.7;margin:0;max-width:52ch}
 
 /* modal + drawer */
