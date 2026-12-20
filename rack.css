@@ -36,3 +36,13 @@ nav.top,.hero-copy{padding-inline:max(5vw,(100vw - 1240px)/2)}
  .shop{padding-inline:22px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.story-grid{display:grid;max-width:1240px;margin:auto;gap:clamp(48px,9vw,120px)}
+.beat{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:5vw}
+.panel{background:#151122;color:#fff3d9;border:3px solid #140e13;box-shadow:6px 6px #c61c29}
+.panel p{margin:0;padding:16px;font:700 clamp(12px,1.1vw,16px)/1.5 "Space Mono",monospace}
+.panel p:first-child{color:#ffbd72;letter-spacing:.1em}
+.panel canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.rack-link{display:flex;width:fit-content;margin:60px auto 0}
+@media(max-width:760px){.beat{grid-template-columns:100%;gap:26px}.story-grid{max-width:480px}}
+.hero .hero-copy{padding-bottom:clamp(42px,11vw,64px)}

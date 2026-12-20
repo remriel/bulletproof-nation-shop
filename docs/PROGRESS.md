@@ -4,3 +4,7 @@
 Dot follow-through: REMY Chrome observed live hero/rack/card runs, jumps and climbs at desktop and mobile widths, a single usable campaign film, no sampled purchase/campaign overlap, and OS reduced-motion and explicit motion toggling at 1366, 390 and 320 px. Storefront UI release excludes the removed corner loop but retains its file as a historical asset.
 
 - 2026-12-19 | ChatGPT | Based on main `0d05d54`; added independent vehicle state machines, explicit hop arcs, cabin clipping, seated sprites and cache version 12. JS syntax checked; deterministic 180-second simulations at 1366/390/320 px completed 13–15 exits per character with valid transforms and no duplicated seated sprites or opacity fades. Production merge pending at documentation time.
+
+## 2026-12-20 | Chapter 01, The Rendezvous
+
+Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No Vacancy with two scroll-controlled pixel scenes. Shop opens all six at `?rack#shop`. Motion off shows the settled shots. Chase and shootout deferred. Local Chromium checked rewind, endpoints, reduced motion, toggle and six-card view at 320, 390, 768 and 1440px with media requests blocked. Node syntax and diff checks passed. Next verify Pages after merge.
