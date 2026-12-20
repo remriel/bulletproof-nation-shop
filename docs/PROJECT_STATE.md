@@ -15,3 +15,5 @@ Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No V
 - 2026-12-20 | Codex | PR 26 deployed. At 1366px the visible footer could cut the decoy short. Restrict showdown to the scroll limit. Four-width checks passed.
 
 - 2026-12-20 | Codex | Motion starts on for every load. Manual toggle retained. Chromium verified movement, pause, resume and reload under both reduced and standard motion preferences.
+
+- 2026-12-20 | Codex | Continuous movement and immediate scroll response inside row scenes. Two police cars and Camaro 84x34, motorcycle 50x22. Verified local Chromium 1px forward/reverse and ongoing motion at 320 and 1440, progression/toggle across four widths. JS syntax passed.
