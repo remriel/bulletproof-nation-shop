@@ -211,7 +211,7 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .campaign-concepts .concept-note{margin:0 0 18px}
 
 /* pixel roamers: vehicles patrol the page borders */
-#bpn-roam{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:9990;overflow:hidden}
+#bpn-roam{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:39;overflow:hidden}
 body.still #bpn-roam{display:none}
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
@@ -264,6 +264,8 @@ body{font-family:var(--editorial-body)}
 </style>
 <style>
 /* Slim identity strip: 40% smaller visible glyphs than the two main tickers. */
+/* The opening uses the banner border as its ground line. */
+.identity-marquee::before{content:"";display:block;height:62px;background:#0c0b0b}
 .identity-marquee{background:#d92323;border-bottom:1px solid #0c0b0b;overflow:hidden}
 .identity-pixel-ticker{--id-glyph:calc(var(--brand-glyph-height) * .6);--id-height:calc(var(--id-glyph) * 11 / 9);--id-width:calc(var(--id-glyph) * 221 / 9);display:flex;align-items:center;width:100%;height:calc(var(--id-height) + 8px);min-height:0;padding:0;border:0;border-radius:0;background:#d92323;overflow:hidden;text-align:left}
 .identity-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--id-width));height:var(--id-height);background:url('identity-pixel-marquee-red.svg') repeat-x left center / var(--id-width) var(--id-height);image-rendering:pixelated;animation:identityPixelScroll calc(var(--brand-ticker-duration) * 221 / 140 * .6) linear infinite;will-change:transform}
@@ -740,6 +742,6 @@ renderGrid(); renderCart();
 <script>
 document.querySelectorAll(".rackvid").forEach(function(v){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
 </script>
-<script src="ladies.js?v=29"></script>
+<script src="ladies.js?v=30"></script>
 <style>/* Live overrides (Gev, Dec 19): hero title +30% mobile, hero buttons +15% desktop. This block sits last so it wins the cascade. */@media(max-width:759px){.hero h1.hero-wordmark{font-size:clamp(36.4px,15.6vw,111.8px)}.hero{min-height:clamp(493px,68svh,900px)}.hero .campaign-video{background:#000}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style></body>
 </html>

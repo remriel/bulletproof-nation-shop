@@ -143,8 +143,8 @@
     speed:[112,108,104,100][i]*1.4,up:1}));
   const routeFor=(row,i)=> {
     const panes=stops[row].panes;
-    // Keep each rider and its pursuer in the same column when possible.
-    return panes[[0,panes.length-1,Math.floor(panes.length/2),0][i]];
+    // The Camaro alternates between the right and middle panes on wide rows.
+    return panes[i%2===0?0:panes.length-1-(panes.length===3&&drivers[i].middle?1:0)];
   };
   function onPane(a,r,d){
     let [x,y,angle]=r.at(d);
@@ -165,13 +165,16 @@
   }
   const lastRow=()=>stops.length-1;
   function dock(i,row){
-    if(row===0)return [[42,hero-9],[width-46,hero-15],[19,hero+104],[width-19,hero+176]][i];
+    if(row===0){
+      const x=[Math.max(25,Math.min(42,width-293)),width-43,Math.min(152,width/2-52),Math.max(width-164,width/2+38)][i];
+      return [x,hero-fleet[i].h/2];
+    }
     const gap=Math.min(108,(width-88)/3);
     return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
   }
   function measure(){
     width=document.documentElement.clientWidth;
-    hero=top($('.hero'))+64;
+    hero=top($('.identity-pixel-ticker'));
     effects.width=width;
     roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
     const rows=new Map();
@@ -186,10 +189,10 @@
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
     const oldEnd=lastRow();
-    const previous=drivers.map(a=>stops[a.row]?.panes&&routeFor(a.row,a.i));
+    const previous=drivers.slice(0,2).map(a=>stops[a.row]?.panes&&routeFor(a.row,a.i));
     stops=next;
-    drivers.forEach((a,i)=>{
-      if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===1?Math.PI:i>1?Math.PI/2:0;return;}
+    drivers.slice(0,2).forEach((a,i)=>{
+      if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
       if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
       if(a.link){
         const dest=a.link.dest===oldEnd?lastRow():Math.min(lastRow(),a.link.dest);
@@ -203,7 +206,7 @@
   function choose(){
     const line=scrollY+innerHeight*.75;
     // Leave the banner while it is still visible. Return only near the top.
-    let next=scrollY>(target===0?90:32)?1:0;
+    let next=scrollY>(target===0?28:6)?1:0;
     for(let i=1;i<lastRow();i++){
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
@@ -239,11 +242,8 @@
     };
     if(!a.link&&!stops[a.row].panes){
       [a.x,a.y]=dock(a.i,a.row);
-      if(a.row===0&&a.i>=2&&intro<1.32){
-        a.y+=36*Math.sin(travel*1.4+a.i*Math.PI)*ease(intro*2)*ease((1.32-intro)/.32);
-      }
       if(a.row===target||intro<1.32||ending>0){
-        turn(a.row===0?(a.i===1?Math.PI:a.i>1?Math.PI/2:0):a.i<2?Math.PI:0);
+        turn(a.row===0?(a.i===0?Math.PI:0):a.i<2?Math.PI:0);
         return;
       }
       const down=a.row===0;
@@ -254,6 +254,21 @@
       const down=target>a.row;
       const gate=down?r.downOut:r.upOut;
       const remaining=(gate-a.d+r.length)%r.length;
+      // Cross the shared horizontal gutter at a tangent, preserving the chase.
+      if(a.i===1&&target===a.row&&stops[a.row].panes.length===3){
+        const gate=a.middle?r.straight:r.length/2+r.straight;
+        const atCrossing=(gate-a.d+r.length)%r.length<=budget;
+        // Complete a lap before switching columns.
+        if(atCrossing)a.lapped=!a.lapped;
+        if(atCrossing&&!a.lapped){
+          [a.x,a.y]=r.at(gate);
+          a.middle=!a.middle;
+          const next=routeFor(a.row,a.i);
+          const d=a.middle?next.length/2:0;
+          a.link={dest:a.row,d,down:false,points:[next.at(d)]};
+          return;
+        }
+      }
       const exit=target!==a.row&&remaining<=budget;
       a.d=exit?gate:(a.d+budget)%r.length;
       const [x,y,angle]=onPane(a,r,a.d);
@@ -274,6 +289,45 @@
     }
     a.row=link.dest;a.d=link.d;a.link=null;
   }
+  // Sample the actual driven path by distance. A cruiser takes every turn its
+  // leader took, even if the reader has already reversed the scroll direction.
+  function follow(leader,cop,dt){
+    const sample={x:leader.x,y:leader.y,angle:leader.angle,
+      pane:leader.v.el.dataset.pane};
+    const gap=leader.i===0?118:136;
+    const trail=cop.trail??=[];
+    if(!trail.length){
+      const [x,y]=dock(cop.i,0);
+      cop.x=x;cop.y=y;
+      trail.length=0;
+      trail.push({x,y,angle:leader.i===0?Math.PI:0,pane:'0',s:0},
+                 {...sample,s:gap});
+    }
+    if(!leader.link&&leader.row===0&&intro<1.32){
+      const [x,y]=dock(cop.i,0);
+      const dx=x-cop.x,dy=y-cop.y;
+      const fraction=Math.min(1,leader.speed*dt/Math.max(.001,Math.hypot(dx,dy)));
+      cop.x+=dx*fraction;cop.y+=dy*fraction;
+      cop.angle=leader.i===0?Math.PI:0;
+      cop.v.el.dataset.pane='0';
+      trail[0]={x:cop.x,y:cop.y,angle:cop.angle,s:0,pane:'0'};
+      trail[1]={...sample,s:gap};
+      trail.length=2;
+      return;
+    }
+    const last=trail.at(-1);
+    const distance=Math.hypot(sample.x-last.x,sample.y-last.y);
+    if(distance>.001)trail.push({...sample,s:last.s+distance});
+    const behind=trail.at(-1).s-gap;
+    while(trail.length>2&&trail[1].s<=behind)trail.shift();
+    const [a,b]=trail;
+    const t=clamp((behind-a.s)/(b.s-a.s));
+    cop.x=mix(a.x,b.x,t);
+    cop.y=mix(a.y,b.y,t);
+    const delta=b.angle-a.angle;
+    cop.angle=a.angle+t*Math.atan2(Math.sin(delta),Math.cos(delta));
+    cop.v.el.dataset.pane=a.pane;
+  }
   function drawDriver(a){
     const {v,x,y,angle}=a;
     // Keep the nose aligned with travel and the wheels below the roof.
@@ -281,6 +335,7 @@
     const horizontal=Math.cos(angle);
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+a.up+')';
+    if(a.i>=2)return;
     const pane=!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0;
     v.el.dataset.pane=String(pane);
   }
@@ -299,8 +354,8 @@
     return leg%2 ? [length-x,-1] : [x,1];
   }
   function paint(dt=0){
-    const home=drivers.every(a=>a.row===0&&!a.link);
-    const arrived=drivers.every(a=>a.row===lastRow()&&!a.link);
+    const home=drivers.slice(0,2).every(a=>a.row===0&&!a.link);
+    const arrived=drivers.slice(0,2).every(a=>a.row===lastRow()&&!a.link);
     const mid=width/2;
     const step=dt*.42;
     if(home){
@@ -313,7 +368,13 @@
       a.c.hidden=riding;
       seats[i].setAttribute('visibility',riding?'visible':'hidden');
     });
-    drivers.forEach(a=>{advance(a,dt);drawDriver(a);});
+    for(let i=0;i<2;i++){
+      const leader=drivers[i],cop=drivers[i+2];
+      advance(leader,dt);
+      drawDriver(leader);
+      follow(leader,cop,dt);
+      drawDriver(cop);
+    }
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
     if(home&&intro<1.32){
@@ -371,7 +432,7 @@
   window.addEventListener('load',measure);
   document.addEventListener('visibilitychange',()=>{last=0;schedule()});
   const observer=new ResizeObserver(measure);
-  [document.body,$('.hero'),$('#shop'),$('#lookbook'),footer,...cards].forEach(e=>observer.observe(e));
+  [document.body,$('.identity-marquee'),$('.hero'),$('#shop'),$('#lookbook'),footer,...cards].forEach(e=>observer.observe(e));
   button.addEventListener('click',()=>motion(!enabled));
   measure();
   motion(true);
