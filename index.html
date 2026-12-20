@@ -288,6 +288,13 @@ body{font-family:var(--editorial-body)}
 @media(max-width:759px){.hero .hero-ctas .btn{font-size:9px}.hero-cta-label{padding-inline:5.6px}}
 @media(prefers-reduced-motion:reduce){.hero-cta-label{transition:none}}
 </style>
+<style>
+/* Single-line campaign title, responsive to the available viewport width. */
+.hero .hero-copy{width:100%;max-width:100%;padding-right:clamp(12px,3vw,40px)}
+.hero h1.hero-wordmark{font-size:clamp(22px,8.6vw,108px);line-height:1;white-space:nowrap;letter-spacing:.005em}
+.hero h1.hero-wordmark .outline{-webkit-text-stroke:clamp(1px,.15vw,2px) var(--bone)}
+@media(max-width:480px){.hero h1.hero-wordmark{font-size:clamp(22px,8.6vw,42px)}}
+</style>
 </head>
 <body>
 
@@ -318,7 +325,7 @@ body{font-family:var(--editorial-body)}
 <header class="hero">
   <video class="campaign-video" id="campaign-video" src="bpn-smoking-panout.mp4?v=2" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
   <div class="hero-copy">
-    <h1>BULLET<br><span class="outline">PROOF</span><br><span class="red">NATION</span></h1>
+    <h1 class="hero-wordmark">BULLET<span class="outline">PROOF</span> <span class="red">NATION</span></h1>
     
     
     <div class="hero-ctas">
