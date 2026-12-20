@@ -7,3 +7,5 @@ Pixel Ladies independently hop onto their assigned vehicles (blonde: motorcycle;
 ## 2026-12-20 | Chapter 01, The Rendezvous
 
 Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No Vacancy with two scroll-controlled pixel scenes. Shop opens all six at `?rack#shop`. Motion off shows the settled shots. Chase and shootout deferred. Local Chromium checked rewind, endpoints, reduced motion, toggle and six-card view at 320, 390, 768 and 1440px with media requests blocked. Node syntax and diff checks passed. Next verify Pages after merge.
+
+- 2026-12-20 | Codex | Restore storefront to 42daf6d, two Pages releases before f27d747. All site files match the target. JS syntax passed. Verify Pages after merge.
