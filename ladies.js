@@ -72,7 +72,8 @@
     const rect=e=>e.getBoundingClientRect();
     const hero=rect($('.hero')).bottom+scrollY-3;
     const head=rect($('.shop-head'));
-    const right=head.right-20;
+    const gridEl=$('#original-designs');
+    const right=(gridEl?Math.max(head.right,rect(gridEl).right):head.right)-20;
     to(28,hero,'hero');
     to(Math.min(right,rect($('#campaign-toggle')).left-32),hero,'hero');
     to(Math.min(right-90,rect($('#campaign-toggle')).left-42),head.top+scrollY,'rack','jump');
@@ -81,8 +82,8 @@
     let reverse=true;
     cards.forEach((card,i)=>{
       const r=rect(card);
-      if(i && r.top===rect(cards[i-1]).top) return;
-      const row=cards.filter(e=>rect(e).top===r.top);
+      if(i && Math.abs(r.top-rect(cards[i-1]).top)<4) return;
+      const row=cards.filter(e=>Math.abs(rect(e).top-r.top)<4);
       if(reverse) row.reverse();
       for(const item of row){
         const b=rect(item), name='card-'+(cards.indexOf(item)+1);
@@ -184,6 +185,12 @@
     if(on&&!wasOn)document.dispatchEvent(new Event('restartFleet'));
     syncAnimation();
   }
+  const remeasure=()=>{ if(!measuring) measuring=requestAnimationFrame(()=>{measuring=0;measure()}); };
+  window.addEventListener('resize',remeasure);
+  window.addEventListener('orientationchange',()=>setTimeout(remeasure,60));
+  if(window.visualViewport) visualViewport.addEventListener('resize',remeasure);
+  window.addEventListener('load',()=>{ remeasure(); setTimeout(remeasure,1000); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>remeasure());
   const observer=new ResizeObserver(()=>{
     if(!measuring)measuring=requestAnimationFrame(()=>{measuring=0;measure()});
   });
