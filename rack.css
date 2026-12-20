@@ -1,0 +1,38 @@
+:root{--display:"Bebas Neue",Impact,"Arial Narrow",sans-serif;--red:#c61c29}
+html{scroll-padding-top:100px}
+nav.top,.hero-copy{padding-inline:max(5vw,(100vw - 1240px)/2)}
+.wordmark,.hero h1,.shop-head h2,.look h2,.design-copy h3{font-family:var(--display);font-weight:400}
+.wordmark .r,.hero h1 .red,.hero-tag b,.hero-kicker,.navlinks a:hover{color:#ff5151}
+.navlinks{margin-right:auto;margin-left:5vw;font-size:15px}
+#motion{background:none;border:0;color:var(--bone);font:700 12px "Space Mono",monospace;margin-right:2vw}
+#motion:before{content:"";display:inline-block;width:9px;height:9px;border:1px solid;margin-right:7px}
+#motion[aria-pressed=true]:before{background:#ff5151}
+.hero-copy{padding-block:40px 90px}
+.hero h1{font-size:min(23vw,16svh,170px);line-height:.85;letter-spacing:-.012em}
+.hero-sub{font:clamp(16px,1.3vw,19px)/1.5 system-ui,sans-serif;max-width:42ch;text-wrap:pretty}
+.hero-kicker{font-weight:bold;letter-spacing:.12em}
+.hero-meta,.hero-tag{letter-spacing:.035em;line-height:1.6}
+.btn{font-size:15px;letter-spacing:.08em;border-width:2px}
+.btn:hover,.hero .btn.ghost:hover{background:var(--bone);color:var(--ink);border-color:var(--bone)}
+.shop{padding:80px 5vw}
+.shop-head{border-top:4px solid;padding-top:20px;margin-bottom:76px}
+.shop-head p{max-width:calc(90vw - 44px);letter-spacing:.05em}
+.grid{gap:78px 32px}
+.design-card{border-width:2px;box-shadow:5px 5px var(--black)}
+.design-copy{padding:20px;background:#fffaf2}
+.design-copy h3{font-size:clamp(32px,2.9vw,44px);line-height:1}
+.design-copy p{color:#8b1220;font-weight:bold;font-size:14px}
+:focus-visible{outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 8px #114ac6!important}
+.runner{position:absolute;top:0;left:0;z-index:10;pointer-events:none;image-rendering:pixelated;width:40px;height:60px;filter:drop-shadow(1px 1px 0 #140b0b) drop-shadow(-1px -1px 0 #fff7)}
+.still #bpn-roam{display:none}
+.still .marquee-track{animation-play-state:paused}
+@media(max-width:759px){
+ nav.top{padding:10px 3vw}
+ .wordmark{font-size:20px}
+ #motion{font-size:11px;margin:0;padding:2px}
+ .cartbtn{padding:5px 8px}
+ .hero-ctas .btn{flex:1;padding:0 6px;font-size:13px;letter-spacing:.03em}
+ .hero-tag{font-size:11px}
+ .shop{padding-inline:22px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

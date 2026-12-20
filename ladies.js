@@ -1,0 +1,139 @@
+(() => {
+  const $ = s => document.querySelector(s);
+  const button = $('#motion');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const cast = [false,true].map(dark => {
+    const c = document.createElement('canvas');
+    c.width = 20;
+    c.height = 30;
+    c.className = 'runner';
+    c.setAttribute('aria-hidden','true');
+    document.body.append(c);
+    const g = c.getContext('2d');
+    const [hair,shine,skin,shirt,pants] = dark
+      ? ['#341821','#743833','#ce8059','#211e29','#484353']
+      : ['#bf722e','#ffda78','#ffc592','#fff8ed','#bc122c'];
+    const ink = '#180f17';
+    function box(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+    function limb(color,x,y,u,v){
+      const n=Math.max(1,Math.abs(u-x),Math.abs(v-y));
+      for(let i=0;i<=n;i++) box(color,Math.round(x+(u-x)*i/n),Math.round(y+(v-y)*i/n),3,3);
+    }
+    function pose(action,beat){
+      g.clearRect(0,0,20,30);
+      const low=action==='land', air=action==='jump', climb=action==='climb';
+      const stride=low?2:air?5:[5,1,-5,-1][beat];
+      const hip=low?20:16;
+      for(const side of [-1,1]){
+        const dx=side*stride, knee=9+Math.round(dx*.65)+(low?3:0);
+        const y=low?23:dx>2?19:22;
+        const foot=air?23:climb&&dx>0?22:dx<0?25:28;
+        const tone=side===1?pants:dark?'#302c38':'#781225';
+        limb(tone,8,hip,knee,y);
+        limb(tone,knee,y,8+dx,foot-2);
+        box(ink,8+dx,foot-1,3,3);
+        box(ink,8+dx,foot,5,2);
+      }
+      g.save();
+      g.translate(0,hip-16);
+      box(hair,6,2,8,dark?12:6);
+      box(shine,7,1,6,2);
+      if(dark) limb(hair,6,5,2,10+beat%2);
+      else {box(hair,3,1,4,4);box(shine,4,0,3,3);box('#ec2540',6,3,2,2)}
+      box(skin,9,4,6,5);box(skin,10,8,3,3);
+      box(shine,7,3,5,2);box(ink,13,5,1,2);box('#912737',14,8,1,1);
+      limb(skin,11,10,14,13);
+      limb(skin,14,13,16,climb?3+beat:air?7:10);
+      box(shirt,7,10,7,5);box(shirt,8,14,5,3);
+      box(dark?'#ee3342':ink,11,12,2,2);
+      box(ink,7,16,6,1);box('#f6ba68',11,16,2,1);
+      const elbow=5-Math.round(stride*.6);
+      limb(skin,7,11,elbow,14);
+      limb(skin,elbow,14,elbow+2,climb?6+beat:stride>0?17:10);
+      box(shirt,6,10,4,3);
+      g.restore();
+    }
+    return {c,pose};
+  });
+
+  // Document coordinates stay attached during scrolling. Rebuild only on reflow.
+  const cards=[...document.querySelectorAll('.design-card')];
+  let path=[], duration=0, elapsed=0, last=0, frame;
+  function measure(){
+    const fraction=duration?elapsed/duration:0;
+    path=[];
+    duration=0;
+    function to(x,y,name,action='run'){
+      const prev=path.at(-1);
+      if(prev) duration+=action==='jump'?540:action==='land'?130:
+        Math.max(200,Math.hypot(x-prev.x,y-prev.y)/(action==='climb'?.26:.34));
+      path.push({x,y,name,action,time:duration});
+      if(action==='jump') to(x,y,name,'land');
+    }
+    const rect=e=>e.getBoundingClientRect();
+    const hero=rect($('.hero')).bottom+scrollY-3;
+    const head=rect($('.shop-head'));
+    const right=head.right-20;
+    to(28,hero,'hero');
+    to(Math.min(right,rect($('#campaign-toggle')).left-32),hero,'hero');
+    to(Math.min(right-90,rect($('#campaign-toggle')).left-42),head.top+scrollY,'rack','jump');
+    to(right,head.top+scrollY,'rack');
+    to(right,head.bottom+scrollY,'rack','climb');
+    let reverse=true;
+    cards.forEach((card,i)=>{
+      const r=rect(card);
+      if(i && r.top===rect(cards[i-1]).top) return;
+      const row=cards.filter(e=>rect(e).top===r.top);
+      if(reverse) row.reverse();
+      for(const item of row){
+        const b=rect(item), name='card-'+(cards.indexOf(item)+1);
+        to(reverse?b.right-20:b.left+20,b.top+scrollY,name,'jump');
+        to(reverse?b.left+20:b.right-20,b.top+scrollY,name);
+      }
+      const edge=reverse?head.left:head.right;
+      if(i+row.length<cards.length) to(edge,r.bottom+scrollY,'seam','climb');
+      reverse=!reverse;
+    });
+    elapsed=fraction*duration;
+    paint();
+  }
+  function paint(){
+    cast.forEach(({c,pose},i)=>{
+      const cycle=(elapsed+i*1150)%(duration*2);
+      const back=cycle>duration;
+      const t=back?duration*2-cycle:cycle;
+      const j=path.findIndex((p,k)=>k && p.time>=t);
+      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
+      const x=a.x+(b.x-a.x)*f;
+      const y=a.y+(b.y-a.y)*f-(b.action==='jump'?104*f*(1-f):0);
+      const dir=(b.x<a.x?-1:1)*(back?-1:1);
+      c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
+      c.dataset.surface=b.name;
+      c.dataset.action=b.action;
+      pose(b.action,Math.floor(t/85)%4);
+    });
+  }
+  function tick(now){
+    if(now-last>=32){
+      elapsed=(elapsed+Math.min(80,now-last))%(2*duration);
+      last=now;
+      paint();
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  function motion(on){
+    cancelAnimationFrame(frame);
+    const stopped=document.body.classList.contains('still');
+    document.body.classList.toggle('still',!on);
+    button.setAttribute('aria-pressed',String(on));
+    if(on && stopped) document.dispatchEvent(new Event('restartFleet'));
+    if(on) frame=requestAnimationFrame(tick);
+    else {elapsed=0;paint()}
+  }
+  const observer=new ResizeObserver(measure);
+  [document.body,$('.hero'),$('.shop-head'),...cards].forEach(e=>observer.observe(e));
+  measure();
+  motion(!reduce.matches);
+  reduce.onchange=()=>motion(!reduce.matches);
+  button.onclick=()=>motion(document.body.classList.contains('still'));
+})();

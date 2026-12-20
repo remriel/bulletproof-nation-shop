@@ -198,11 +198,8 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
 
-/* pixel ladies companion loop */
-#bpn-companion{position:fixed;left:14px;bottom:14px;width:248px;z-index:9989;border:3px solid var(--bone,#f2ead8);background:#000;box-shadow:6px 6px 0 rgba(0,0,0,.55);pointer-events:none;line-height:0}
-#bpn-companion video{width:100%;height:auto;display:block;image-rendering:pixelated}
-@media (max-width:560px){#bpn-companion{width:168px;left:10px;bottom:10px}}
 </style>
+<link rel="stylesheet" href="rack.css">
 </head>
 <body>
 
@@ -213,6 +210,7 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
   <div class="navlinks">
     <a href="#shop">Shop</a><a href="#lookbook">Lookbook</a>
   </div>
+  <button id="motion" aria-pressed="true">Pixel motion</button>
   <button class="cartbtn" id="openCart" aria-label="Open bag">Bag <span class="cartcount" id="cartCount">0</span></button>
 </nav>
 
@@ -517,7 +515,7 @@ renderGrid(); renderCart();
 <div id="bpn-roam" aria-hidden="true"></div>
 <script>
 (function(){
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  
   var K="#14100e",R="#c8102e",B="#f2ead8",C="#9aa0a3",W="#0a0a0a",H="#d8d2c4",U="#2456c8",D="#232323";
   var bike=[
 "........................",
@@ -568,8 +566,10 @@ renderGrid(); renderCart();
     return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
   }
   var fleet=[make(camaro,3,52,0),make(bike,3,52,150),make(police,3,52,330)];
+  document.addEventListener("restartFleet",()=>requestAnimationFrame(frame));
   var M=4;
   function frame(now){
+    if(document.body.classList.contains("still")) return;
     var vw=window.innerWidth,vh=window.innerHeight;
     var W=vw-2*M,H=vh-2*M,P=2*(W+H);
     for(var i=0;i<fleet.length;i++){
@@ -589,6 +589,6 @@ renderGrid(); renderCart();
 })();
 </script>
 
-<div id="bpn-companion" aria-hidden="true"><video src="bpn-pixel-ladies-loop.mp4?v=1" autoplay muted loop playsinline preload="auto"></video></div>
+<script src="ladies.js"></script>
 </body>
 </html>
