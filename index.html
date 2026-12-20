@@ -194,7 +194,8 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .campaign-concepts .concept-note{margin:0 0 18px}
 
 /* pixel roamers: vehicles patrol the page borders */
-#bpn-roam{position:fixed;inset:0;pointer-events:none;z-index:9990;overflow:hidden}
+#bpn-roam{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:9990;overflow:hidden}
+body.still #bpn-roam{display:none}
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
 @keyframes bpnflash{0%,49%{opacity:1}50%,100%{opacity:.08}}
@@ -585,31 +586,15 @@ renderGrid(); renderCart();
     layerEl.appendChild(el);
     return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
   }
-  var fleet=[make(bike,2.55,62.4,0),make(camaro,2.55,52,170),make(police,2.55,52,360)];
-  document.addEventListener("restartFleet",()=>requestAnimationFrame(frame));
-  var M=4;
-  function frame(now){
-    if(document.body.classList.contains("still")) return;
-    var vw=window.innerWidth,vh=window.innerHeight;
-    var W=vw-2*M,H=vh-2*M,P=2*(W+H);
-    for(var i=0;i<fleet.length;i++){
-      var s=fleet[i];
-      var d=((now*0.001*s.speed - s.lag) % P + P) % P;
-      var x,y,rot;
-      var flip=1;
-      if(d<W){x=M+d;y=M;rot=0;}
-      else if(d<W+H){x=M+W;y=M+(d-W);rot=90;}
-      else if(d<W+H+W){x=M+W-(d-W-H);y=M+H;rot=0;flip=-1;}
-      else{x=M;y=M+H-(d-W-H-W);rot=270;}
-      var bob=Math.sin(now*0.02+i)*1;
-      s.el.style.transform="translate("+(x-s.w/2)+"px,"+(y-s.h/2+bob)+"px) rotate("+rot+"deg) scaleX("+flip+")";
-    }
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  var bikeSpr=make(bike,1.785,62.4,0),camSpr=make(camaro,1.785,52,170),polSpr=make(police,1.785,52,360);
+  window.bpnFleet=[
+    {el:bikeSpr.el,w:bikeSpr.w,h:bikeSpr.h,factor:1.2,lag:0},
+    {el:camSpr.el,w:camSpr.w,h:camSpr.h,factor:1,lag:1400},
+    {el:polSpr.el,w:polSpr.w,h:polSpr.h,factor:1,lag:2800}
+  ];
 })();
 </script>
 
-<script src="ladies.js?v=4"></script>
+<script src="ladies.js?v=5"></script>
 </body>
 </html>

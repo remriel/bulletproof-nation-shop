@@ -93,6 +93,8 @@
       if(i+row.length<cards.length) to(edge,r.bottom+scrollY,'seam','climb');
       reverse=!reverse;
     });
+    const roam=document.getElementById('bpn-roam');
+    if(roam)roam.style.height=document.documentElement.scrollHeight+'px';
     elapsed=fraction*duration*2;
     paint();
   }
@@ -114,6 +116,23 @@
       c.dataset.action=b.action;
       const beat=Math.floor(t/85)%4,key=b.action+':'+beat;
       if(person.poseKey!==key){pose(b.action,beat);person.poseKey=key}
+    });
+    const fleet=window.bpnFleet||[];
+    fleet.forEach(veh=>{
+      const cycle=((elapsed*veh.factor+veh.lag)%(duration*2)+duration*2)%(duration*2);
+      const back=cycle>duration;
+      const t=back?duration*2-cycle:cycle;
+      const j=path.findIndex((p,k)=>k && p.time>=t);
+      if(j<1)return;
+      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
+      const s=b.action==='climb'?f*f*(3-2*f):f;
+      const x=a.x+(b.x-a.x)*s;
+      const y=a.y+(b.y-a.y)*s;
+      const dx=(b.x-a.x)*(back?-1:1), dy=(b.y-a.y)*(back?-1:1);
+      let rot=0, flip=1, ty=y-veh.h+3;
+      if(Math.abs(dy)>Math.abs(dx)){ rot=dy>0?90:270; ty=y-veh.h/2; }
+      else if(dx<0){ flip=-1; }
+      veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
     });
   }
   function tick(now){
