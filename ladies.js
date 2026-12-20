@@ -1,13 +1,15 @@
 (() => {
   const $ = s => document.querySelector(s);
   const button = $('#motion');
+  const roam = $('#bpn-roam');
   const cast = [false,true].map(dark => {
     const c = document.createElement('canvas');
     c.width = 20;
     c.height = 30;
     c.className = 'runner';
     c.setAttribute('aria-hidden','true');
-    document.body.append(c);
+    // Keep runners and vehicles inside the same clipped, non-layout layer.
+    (roam || document.body).append(c);
     const g = c.getContext('2d');
     const [hair,shine,skin,shirt,pants] = dark
       ? ['#341821','#743833','#ce8059','#211e29','#484353']
@@ -123,8 +125,15 @@
         }
       }
     }
-    const roam=document.getElementById('bpn-roam');
-    if(roam)roam.style.height=document.documentElement.scrollHeight+'px';
+    // The layer contributes to scrollHeight, so using scrollHeight here feeds
+    // its old height back into itself after content collapses. Use the actual
+    // in-flow footer instead, including fractional layout coordinates.
+    const footer=$('body > footer');
+    if(roam&&footer){
+      const height=Math.max(0,Math.ceil(footer.getBoundingClientRect().bottom+scrollY));
+      const value=height+'px';
+      if(roam.style.height!==value)roam.style.height=value;
+    }
     paint();
   }
   // A ladder graph: rungs are actual content borders; rails are viewport
