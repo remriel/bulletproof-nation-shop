@@ -576,12 +576,13 @@ renderGrid(); renderCart();
       var s=fleet[i];
       var d=((now*0.001*s.speed - s.lag) % P + P) % P;
       var x,y,rot;
+      var flip=1;
       if(d<W){x=M+d;y=M;rot=0;}
       else if(d<W+H){x=M+W;y=M+(d-W);rot=90;}
-      else if(d<W+H+W){x=M+W-(d-W-H);y=M+H;rot=180;}
+      else if(d<W+H+W){x=M+W-(d-W-H);y=M+H;rot=0;flip=-1;}
       else{x=M;y=M+H-(d-W-H-W);rot=270;}
       var bob=Math.sin(now*0.02+i)*1;
-      s.el.style.transform="translate("+(x-s.w/2)+"px,"+(y-s.h/2+bob)+"px) rotate("+rot+"deg)";
+      s.el.style.transform="translate("+(x-s.w/2)+"px,"+(y-s.h/2+bob)+"px) rotate("+rot+"deg) scaleX("+flip+")";
     }
     requestAnimationFrame(frame);
   }
