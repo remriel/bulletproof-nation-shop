@@ -155,7 +155,7 @@
       const hShare=tot>0?adx/tot:1;
       const dirx=dxs*(back?-1:1), diry=dys*(back?-1:1);
       let x=a.x, y=a.y, rot=0, flip=1;
-      if(tot>0 && f>=hShare){
+      if(ady>0 && f>=hShare){
         const lf=hShare<1?(f-hShare)/(1-hShare):1;
         x=b.x; y=a.y+dys*lf;
         rot=diry>0?90:270;
@@ -180,11 +180,12 @@
         person.until=clock+random(3000,7000);
       }
       const foot=sample(elapsed+person.phase);
-      let x=foot.x,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,opacity=1;
+      let x=foot.x,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
       const seat=hasVehicle?seatArt(veh,i):null;
       if(hasVehicle){
         const seatX=veh._px+veh._flip*(i===0?-2:7);
-        const seatY=veh._py-(i===0?15:9);
+        const seatY=veh._py+(i===0?6:34);
+        const roofY=veh._py-22;
         const horizontal=veh._rot===0&&Math.abs(foot.dy)<2&&Math.abs(foot.dx)>2;
         const near=Math.abs(foot.x-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
         if(person.state==='foot'&&clock>=person.until&&horizontal&&near){
@@ -192,13 +193,14 @@
         }
         if(person.state==='enter'){
           const f=clamp((clock-person.start)/620);
-          x=mix(foot.x,seatX,f);y=mix(foot.y,seatY,f)-96*f*(1-f);
-          dir=veh._flip;act='jump';opacity=1-clamp((f-.78)/.22);
+          x=mix(foot.x,seatX,f);y=mix(foot.y-foot.lift,seatY,f)-176*f*(1-f);
+          dir=veh._flip;act=f<.10?'land':'jump';
+          if(i===1&&f>.5)clip=Math.max(0,Math.min(60,y-roofY));
           if(f===1){
             person.state='ride';person.until=clock+random(2500,6000);
           }
         }else if(person.state==='ride'){
-          if(clock>=person.until&&veh._rot===0){
+          if(clock>=person.until&&veh._rot===0&&Math.abs(sample(veh._cycle).dy)<2){
             // Rejoin the same route at the vehicle's present position, not the
             // abandoned pre-ride location. Exit slightly ahead or behind.
             person.phase=veh._cycle-elapsed+(Math.random()<.5?-180:220);
@@ -208,8 +210,9 @@
         if(person.state==='exit'){
           const f=clamp((clock-person.start)/650);
           const target=sample(elapsed+person.phase);
-          x=mix(seatX,target.x,f);y=mix(seatY,target.y-target.lift,f)-108*f*(1-f);
-          dir=target.dir;act=f>.86?'land':'jump';opacity=clamp(f*5);
+          x=mix(seatX,target.x,f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
+          dir=target.dir;act=f>.86?'land':'jump';
+          if(i===1&&f<.5)clip=Math.max(0,Math.min(60,y-roofY));
           if(f===1){person.state='foot';person.until=clock+random(3500,9000);}
         }
         seat.setAttribute('visibility',person.state==='ride'?'visible':'hidden');
@@ -217,7 +220,8 @@
         person.state='foot';person.until=clock+random(3000,7000);
       }
       c.style.visibility=person.state==='ride'?'hidden':'visible';
-      c.style.opacity=String(opacity);
+      c.style.opacity='1';
+      c.style.clipPath=clip?'inset(0 0 '+Math.round(clip)+'px 0)':'none';
       c.style.zIndex=person.state==='enter'||person.state==='exit'?'9991':'10';
       c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
       c.dataset.surface=foot.b.name;
