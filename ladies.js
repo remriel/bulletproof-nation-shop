@@ -52,14 +52,14 @@
       box(shirt,6,10,4,3);
       g.restore();
     }
-    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0,policeHop:null,policeGap:null};
+    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0,policeContacts:new Map()};
   });
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
   let lanes=[], elapsed=6000, clock=0, last=0, frame=0, measuring=0, motionEnabled=true, routeWidth=0;
   // Each vehicle/character pair has its own continuously generated route.
-  const tracks=Array.from({length:3},()=>({path:[],sweep:1,horizontals:0}));
+  const tracks=Array.from({length:5},(_,index)=>({index,path:[],sweep:1,horizontals:0}));
   // Route coordinates represent the actual viewport boundaries (0 and width).
   // Project each sprite's own footprint onto that full span, not a card inset.
   const edgeX=(x,left,right=left)=>left+clamp(x/Math.max(1,routeWidth))*Math.max(0,routeWidth-left-right);
@@ -135,6 +135,25 @@
           ?track.horizontals<2&&Math.random()<.17
           :Math.random()<.72;
       }
+      // Police prefer the recent trail of one of the women, with independent
+      // decisions at real junctions. The third patrol alternates its target.
+      if(track.index>=2&&Math.random()<.78){
+        const k=track.index===4?Math.floor(a.time/18000)%2:track.index-2;
+        const target=cast[k],fleet=window.bpnFleet||[];
+        const phase=target.state==='ride'?fleet[k]?.lag:target.phase;
+        const delay=[1800,2400,3700][track.index-2];
+        const when=a.time-(fleet[track.index]?.lag||0)+(phase??fleet[k]?.lag??0)-delay;
+        const trail=sample(tracks[k],Math.max(0,when));
+        const goal=trail.b;
+        const options=[{cross:true,x:a.x===0?routeWidth:0,y:a.y}];
+        if(i>0)options.push({cross:false,sweep:-1,x:a.x,y:lanes[i-1].y});
+        if(i<lanes.length-1)options.push({cross:false,sweep:1,x:a.x,y:lanes[i+1].y});
+        const score=o=>Math.abs(o.x-goal.x)+Math.abs(o.y-goal.y)+
+          (prev&&o.x===prev.x&&o.y===prev.y?36:0)+random(0,24);
+        const best=options.map(o=>({...o,cost:score(o)})).sort((u,v)=>u.cost-v.cost)[0];
+        cross=best.cross;
+        if(!cross)track.sweep=best.sweep;
+      }
       if(cross){
         track.horizontals++;
         const x=a.x===0?routeWidth:0;
@@ -143,7 +162,8 @@
         track.horizontals=0;
         if(i<=0)track.sweep=1;
         else if(i>=lanes.length-1)track.sweep=-1;
-        else if(arrivedHorizontal&&Math.random()<.19)track.sweep*=-1;
+        else if(arrivedHorizontal&&track.index<2&&Math.random()<.19)track.sweep*=-1;
+        else if(arrivedHorizontal&&track.index>=2&&Math.random()<.08)track.sweep*=-1;
         const next=lanes[i+track.sweep];
         path.push({x:a.x,y:next.y,name:next.name,action:'climb',time:a.time+Math.max(200,Math.abs(next.y-a.y)/.26)});
       }
@@ -199,9 +219,9 @@
   // Horizontal passes jump upward; on a vertical rail the runner vaults inward
   // around the car and lands back on that same rail. Never affect a seated rider.
   function policeVault(person,foot,footX,police){
-    if(person.state!=='foot'||!police||!Number.isFinite(police._px)){
-      person.policeHop=null;person.policeGap=null;return null;
-    }
+    if(person.state!=='foot'||!police||!Number.isFinite(police._px))return null;
+    let contact=person.policeContacts.get(police);
+    if(!contact){contact={hop:null,gap:null};person.policeContacts.set(police,contact);}
     const vertical=Math.abs(foot.dy)>0;
     const policeVertical=police._rot!==0;
     const axis=vertical?'vertical':'horizontal';
@@ -211,17 +231,17 @@
       (policeVertical?police.h:police.w)/2+20;
     const radius=core+42;
     const sameLane=crossGap<(vertical?35:28);
-    const prior=person.policeGap;
+    const prior=contact.gap;
     const approaching=prior&&prior.axis===axis&&clock>prior.clock&&
       (Math.abs(prior.gap)-Math.abs(gap))/(clock-prior.clock)>.055;
-    person.policeGap={axis,gap,clock};
-    if(person.policeHop&&(person.policeHop.axis!==axis||!sameLane||Math.abs(gap)>=radius)){
-      person.policeHop=null;
+    contact.gap={axis,gap,clock};
+    if(contact.hop&&(contact.hop.axis!==axis||!sameLane||Math.abs(gap)>=radius)){
+      contact.hop=null;
     }
-    if(!person.policeHop&&sameLane&&Math.abs(gap)<radius&&approaching){
-      person.policeHop={axis};
+    if(!contact.hop&&sameLane&&Math.abs(gap)<radius&&approaching){
+      contact.hop={axis};
     }
-    if(!person.policeHop)return null;
+    if(!contact.hop)return null;
     // Smooth rise before the overlap, full clearance until the far bumper
     // passes, and smooth descent. Distance, rather than a timer, sets the arc.
     const f=clamp((radius-Math.abs(gap))/(radius-core));
@@ -264,8 +284,7 @@
     });
     cast.forEach((person,i)=>{
       const {c,pose}=person;
-      // The first two fleet entries are the motorcycle and Camaro. The police
-      // sprite remains independent and is never a boarding target.
+      // Only the first two fleet entries are boarding targets.
       const veh=fleet[i];
       const hasVehicle=veh&&Number.isFinite(veh._px)&&veh.el.querySelector('svg');
       if(person.phase===null){
@@ -277,7 +296,14 @@
       const footX=edgeX(foot.x,20);
       let x=footX,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
       const seat=hasVehicle?seatArt(veh,i):null;
-      const vault=policeVault(person,foot,footX,fleet[2]);
+      // Check every identical police car separately. If two overlap, use the
+      // strongest clearance rather than adding jumps into an oversized leap.
+      if(person.state!=='foot')person.policeContacts.clear();
+      let vault=null;
+      for(const police of fleet.slice(2)){
+        const v=policeVault(person,foot,footX,police);
+        if(v&&(!vault||Math.hypot(v.dx,v.dy)>Math.hypot(vault.dx,vault.dy)))vault=v;
+      }
       if(hasVehicle){
         const seatX=veh._px+veh._flip*(i===0?-2:7);
         const seatY=veh._py+(i===0?6:34);
