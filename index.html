@@ -197,6 +197,11 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 #bpn-roam{position:fixed;inset:0;pointer-events:none;z-index:9990;overflow:hidden}
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
+
+/* pixel ladies companion loop */
+#bpn-companion{position:fixed;left:14px;bottom:14px;width:248px;z-index:9989;border:3px solid var(--bone,#f2ead8);background:#000;box-shadow:6px 6px 0 rgba(0,0,0,.55);pointer-events:none;line-height:0}
+#bpn-companion video{width:100%;height:auto;display:block;image-rendering:pixelated}
+@media (max-width:560px){#bpn-companion{width:168px;left:10px;bottom:10px}}
 </style>
 </head>
 <body>
@@ -583,5 +588,7 @@ renderGrid(); renderCart();
   requestAnimationFrame(frame);
 })();
 </script>
+
+<div id="bpn-companion" aria-hidden="true"><video src="bpn-pixel-ladies-loop.mp4?v=1" autoplay muted loop playsinline preload="auto"></video></div>
 </body>
 </html>
