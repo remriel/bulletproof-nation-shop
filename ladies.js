@@ -379,7 +379,8 @@
     if(!motionEnabled||document.hidden)return;
     if(!last)last=now;
     if(now-last>=30&&lanes.length>1){
-      const dt=Math.min(80,now-last);
+      // One shared simulation clock keeps runners, vehicles, pursuit and hops synchronized.
+      const dt=Math.min(80,now-last)*0.70;
       clock+=dt;
       elapsed+=dt;
       last=now;
