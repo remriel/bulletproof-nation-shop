@@ -124,16 +124,24 @@
       const t=back?duration*2-cycle:cycle;
       const j=path.findIndex((p,k)=>k && p.time>=t);
       if(j<1)return;
-      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
+      const a=path[j-1], b=path[j];
+      const span=b.time-a.time, f=span>0?(t-a.time)/span:0;
+      const dxs=b.x-a.x, dys=b.y-a.y;
+      const adx=Math.abs(dxs), ady=Math.abs(dys), tot=adx+ady;
+      const hShare=tot>0?adx/tot:1;
+      const dirx=dxs*(back?-1:1), diry=dys*(back?-1:1);
+      let x=a.x, y=a.y, rot=0, flip=1;
+      if(tot>0 && f>=hShare){
+        const lf=hShare<1?(f-hShare)/(1-hShare):1;
+        x=b.x; y=a.y+dys*lf;
+        rot=diry>0?90:270;
+      } else if(tot>0){
+        const lf=hShare>0?f/hShare:1;
+        x=a.x+dxs*lf; y=a.y;
+        if(dirx<0)flip=-1;
+      }
+      const ty=rot===0?y-veh.h+3:y-veh.h/2;
       veh.el.style.opacity='1';
-      const s=(b.action==='climb'||b.action==='jump')?f*f*(3-2*f):f;
-      const x=a.x+(b.x-a.x)*s;
-      const y=a.y+(b.y-a.y)*s;
-      const dx=(b.x-a.x)*(back?-1:1), dy=(b.y-a.y)*(back?-1:1);
-      let rot=0, flip=1, ty=y-veh.h+3;
-      if(b.action==='jump'){ if(dx<0)flip=-1; }
-      else if(Math.abs(dy)>Math.abs(dx)){ rot=dy>0?90:270; ty=y-veh.h/2; }
-      else if(dx<0){ flip=-1; }
       veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
     });
   }
