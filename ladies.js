@@ -125,14 +125,14 @@
       const j=path.findIndex((p,k)=>k && p.time>=t);
       if(j<1)return;
       const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
-      if(b.action==='jump'){ veh.el.style.opacity='0'; return; }
       veh.el.style.opacity='1';
-      const s=b.action==='climb'?f*f*(3-2*f):f;
+      const s=(b.action==='climb'||b.action==='jump')?f*f*(3-2*f):f;
       const x=a.x+(b.x-a.x)*s;
       const y=a.y+(b.y-a.y)*s;
       const dx=(b.x-a.x)*(back?-1:1), dy=(b.y-a.y)*(back?-1:1);
       let rot=0, flip=1, ty=y-veh.h+3;
-      if(Math.abs(dy)>Math.abs(dx)){ rot=dy>0?90:270; ty=y-veh.h/2; }
+      if(b.action==='jump'){ if(dx<0)flip=-1; }
+      else if(Math.abs(dy)>Math.abs(dx)){ rot=dy>0?90:270; ty=y-veh.h/2; }
       else if(dx<0){ flip=-1; }
       veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
     });
