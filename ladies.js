@@ -102,7 +102,7 @@
   effects.style.cssText='position:absolute;left:0;height:72px;image-rendering:pixelated;pointer-events:none';
   effects.height=72;
   roam.append(effects);
-  let width,hero,stops=[],target=0,time=0,frame=0,last=0,enabled=false;
+  let width,hero,stops=[],target=0,intro=0,ending=0,frame=0,last=0,enabled=false;
   // Scene time follows Rack rows. Travel continues between row changes.
   let travel=0;
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
@@ -119,7 +119,9 @@
     const sides=[w,h,w,h].map(size=>size-2*radius);
     const length=2*(w+h-4*radius)+4*arc;
     const starts=[[x+radius,y],[x+w,y+radius],[x+w-radius,y+h],[x,y+h-radius]];
-    return {index,length,at(distance){
+    // At these four gates the vehicle is tangent to the vertical border.
+    return {index,length,x,w,straight:sides[0],downIn:sides[0]+arc,downOut:length/2-arc,
+      upIn:length/2+sides[0]+arc,upOut:length-arc,at(distance){
       let d=distance%length;
       for(let i=0;i<4;i++){
         const [sx,sy]=starts[i], angle=i*Math.PI/2;
@@ -135,16 +137,37 @@
       }
     }};
   }
-  function circlePanes(panes){
-    fleet.forEach((v,i)=>{
-      const column=i%panes.length;
-      const route=panes[column];
-      const count=Math.ceil((fleet.length-column)/panes.length);
-      const phase=Math.floor(i/panes.length)/count+column*.11;
-      const [x,y,angle]=route.at(travel*108+phase*route.length);
-      v.el.dataset.pane=String(route.index+1);
-      v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+angle+'rad)';
-    });
+  // One persistent cursor per sprite. Only elapsed time moves it. The
+  // selected row determines whether to take the next exit or keep lapping.
+  const drivers=fleet.map((v,i)=>({v,i,row:0,d:0,x:0,y:0,angle:0,link:null,
+    speed:[112,108,104,100][i]}));
+  const routeFor=(row,i)=> {
+    const panes=stops[row].panes;
+    // Keep each rider and its pursuer in the same column when possible.
+    return panes[[0,panes.length-1,Math.floor(panes.length/2),0][i]];
+  };
+  function onPane(a,r,d){
+    let [x,y,angle]=r.at(d);
+    // Choreograph the jump and decoy on the straightaways themselves.
+    const u=d/r.straight;
+    if(u<1 && a.row===2 && a.i===0){
+      y-=16*Math.sin(Math.PI*u)**2;
+      angle-=.28*Math.sin(2*Math.PI*u);
+    }
+    if(u<1 && a.row===Math.min(3,lastRow()-1) && a.i===1){
+      angle+=.32*Math.sin(2*Math.PI*u);
+    }
+    if(a.i===0||a.i===2){
+      x=2*r.x+r.w-x;
+      angle=Math.PI-angle;
+    }
+    return [x,y,angle];
+  }
+  const lastRow=()=>stops.length-1;
+  function dock(i,row){
+    if(row===0)return [[42,hero-9],[width-46,hero-15],[19,hero-96],[width-19,hero-172]][i];
+    const gap=Math.min(108,(width-88)/3);
+    return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
   }
   function measure(){
     width=document.documentElement.clientWidth;
@@ -152,45 +175,109 @@
     effects.width=width;
     roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
     const rows=new Map();
-    cards.forEach((card,i)=>{
+    const figures=document.querySelectorAll('#lookbook-disclosure[open] .look-grid figure');
+    [...cards,...figures].forEach((card,i)=>{
       const y=top(card);
       if(!rows.has(y))rows.set(y,[]);
       rows.get(y).push(paneRoute(card,i));
     });
-    stops=Array.from(rows,([y,panes],i)=>({y,panes,name:['getaway','roadblock','decoy'][i]||'pursuit'}));
-    if(rows.size===2)stops.push({y:Math.max(...cards.map(bottom)),name:'decoy',panes:stops[1].panes});
-    const look=$('#lookbook-disclosure[open]');
-    if(look){
-      for(const y of new Set([...look.querySelectorAll('.look-grid figure')].map(top))){
-        if(y>stops.at(-1).y+86&&y<top(footer)-100)stops.push({y,name:'pursuit'});
+    const next=[{y:hero},...Array.from(rows,([y,panes])=>({y,panes})),{y:top(footer)}];
+    const signature=JSON.stringify(next);
+    if(signature===measure.signature){choose();return;}
+    measure.signature=signature;
+    const oldEnd=lastRow();
+    const previous=drivers.map(a=>stops[a.row]?.panes&&routeFor(a.row,a.i));
+    stops=next;
+    drivers.forEach((a,i)=>{
+      if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===1?Math.PI:i>1?Math.PI/2:0;return;}
+      if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
+      if(a.link){
+        const dest=a.link.dest===oldEnd?lastRow():Math.min(lastRow(),a.link.dest);
+        connect(a,dest,a.link.down);
+      }else if(previous[i]&&stops[a.row].panes){
+        a.d*=routeFor(a.row,i).length/previous[i].length;
       }
-    }
-    stops.push({y:top(footer),name:'showdown'});
-    time=Math.min(time,stops.length+1);
+    });
     choose();
-    if(enabled)paint();
   }
   function choose(){
-    // Scroll chooses a scene only. A small buffer prevents trackpad jitter
-    // around a row boundary from repeatedly reversing the transition.
-    const remaining=bottom(footer)-innerHeight-scrollY;
     const line=scrollY+innerHeight*.75;
-    let next=1;
-    stops.forEach(({y,name},i)=>{
-      const active=target>=i+2;
-      if(name==='showdown' ? remaining<=(active?28:3) : y<=line+(active?24:0))next=i+2;
-    });
-    target=next;
-    roam.dataset.cue=target===1?'meet':stops[target-2].name;
+    let next=0;
+    for(let i=1;i<lastRow();i++){
+      if(stops[i].y<=line+(target>=i?24:0))next=i;
+    }
+    target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
+    roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':'row-'+target;
     schedule();
   }
-  function vehicle(v,x,y,dir=1,vertical=false,tilt=0){
-    if(v.el.dataset.pane)delete v.el.dataset.pane;
-    const angle=vertical?90*dir:tilt;
-
-    v.el.style.transform='translate('+Math.round(x-v.w/2)+'px,'+
-      Math.round(y-(vertical?v.h/2:v.h-3))+'px) rotate('+angle+'deg) scaleX('+(vertical?1:dir)+')';
-    v.el.dataset.axis=vertical?'vertical':'horizontal';
+  function connect(a,dest,down){
+    const route=stops[dest].panes&&routeFor(dest,a.i);
+    const d=route?(down?route.downIn:route.upIn):0;
+    const [x,y]=route?onPane(a,route,d):dock(a.i,dest);
+    // Cross a gutter only between panels. All long vertical legs hug a rail.
+    const gap=down?stops[dest].y-38:stops[a.row].y-38;
+    const points=[];
+    if(a.row===0&&down){
+      const rail=a.x<width/2?19:width-19;
+      points.push([rail,a.y],[rail,gap]);
+    }else if(dest===0){
+      const rail=x<width/2?19:width-19;
+      points.push([a.x,gap],[rail,gap],[rail,y]);
+    }else if(Math.abs(x-a.x)>1){
+      points.push([a.x,gap]);
+    }
+    if(Math.abs(x-a.x)>1&&dest!==0)points.push([x,gap]);
+    points.push([x,y]);
+    a.link={dest,d,down,points};
+  }
+  function advance(a,dt){
+    let budget=a.speed*dt;
+    const turn=(angle)=>{
+      const diff=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));
+      a.angle+=Math.max(-dt*6,Math.min(dt*6,diff));
+    };
+    if(!a.link&&!stops[a.row].panes){
+      [a.x,a.y]=dock(a.i,a.row);
+      if(a.row===0&&a.i>=2&&intro<1.32){
+        a.y+=36*Math.sin(travel*1.4+a.i*Math.PI)*ease(intro*2)*ease((1.32-intro)/.32);
+      }
+      if(a.row===target||intro<1.32||ending>0){
+        turn(a.row===0?(a.i===1?Math.PI:a.i>1?Math.PI/2:0):a.i<2?Math.PI:0);
+        return;
+      }
+      const down=a.row===0;
+      connect(a,a.row+(down?1:-1),down);
+    }
+    if(!a.link){
+      const r=routeFor(a.row,a.i);
+      const down=target>a.row;
+      const gate=down?r.downOut:r.upOut;
+      const remaining=(gate-a.d+r.length)%r.length;
+      const exit=target!==a.row&&remaining<=budget;
+      a.d=exit?gate:(a.d+budget)%r.length;
+      const [x,y,angle]=onPane(a,r,a.d);
+      a.x=x;a.y=y;turn(angle);
+      if(exit)connect(a,a.row+(down?1:-1),down);
+      return;
+    }
+    const link=a.link;
+    while(link.points.length){
+      const [x,y]=link.points[0];
+      const dx=x-a.x,dy=y-a.y,len=Math.hypot(dx,dy);
+      if(len>budget){
+        turn(Math.atan2(dy,dx));
+        a.x+=budget*dx/len;a.y+=budget*dy/len;
+        return;
+      }
+      budget-=len;a.x=x;a.y=y;link.points.shift();
+    }
+    a.row=link.dest;a.d=link.d;a.link=null;
+  }
+  function drawDriver(a){
+    const {v,x,y,angle}=a;
+    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+angle+'rad)';
+    const pane=!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0;
+    v.el.dataset.pane=String(pane);
   }
   function actor(i,x,y,dir,action){
     const {c,pose}=cast[i];
@@ -206,148 +293,61 @@
     const x=distance-leg*length;
     return leg%2 ? [length-x,-1] : [x,1];
   }
-  function paint(){
+  function paint(dt=0){
+    const home=drivers.every(a=>a.row===0&&!a.link);
+    const arrived=drivers.every(a=>a.row===lastRow()&&!a.link);
+    const mid=width/2;
+    const step=dt*.42;
+    if(home){
+      const goal=target===0?1:1.32;
+      intro+=Math.sign(goal-intro)*Math.min(step,Math.abs(goal-intro));
+    }
+    ending=arrived&&target===lastRow()?clamp(ending+dt*.7):clamp(ending-dt*.7);
+    const riding=intro>=1.32&&ending===0;
+    cast.forEach((a,i)=>{
+      a.c.hidden=riding;
+      seats[i].setAttribute('visibility',riding?'visible':'hidden');
+    });
+    drivers.forEach(a=>{advance(a,dt);drawDriver(a);});
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
-
-    const riding=time>1.32&&time<=stops.length+.56;
-    cast.forEach((a,i)=>{
-      if(a.c.hidden!==riding){
-        a.c.hidden=riding;
-        seats[i].setAttribute('visibility',riding?'visible':'hidden');
-      }
-    });
-    const mid=width/2;
-    // A second cruiser patrols the opposite rail and cuts in for the roadblock.
-    const patrol=(v,x,base,phase)=>{
-      const [d,dir]=along(travel*83+phase,152);
-      vehicle(v,x,base-222+d,dir,true);
-    };
-    const wave=travel*1.45;
-    if(time<=1.32){
-      fleet.forEach(v=>v.el.style.opacity="1");
-      const p=clamp((time-1)/.32);
+    if(home&&intro<1.32){
+      const p=clamp((intro-1)/.32);
       roam.dataset.scene=p?'boarding':'meet';
-      vehicle(bike,42,hero);
-      vehicle(car,width-46,hero);
-      patrol(police,19,hero,0);
-      patrol(block,width-19,hero,152);
       cast.forEach((a,i)=>{
         const side=i?1:-1;
-        const stride=Math.min(90,width*.15);
-        const [distance,facing]=along(travel*55,stride);
-        const meet=mid+side*(22+distance*ease((time-.8)/.2));
-        const parked=i?width-46:42;
-        const approach=ease(time);
+        const [distance,facing]=along(travel*55,Math.min(90,width*.15));
+        const meet=mid+side*(22+distance*ease((intro-.8)/.2));
+        const parked=drivers[i].x;
         const jump=clamp((p-.65)/.35);
-        const x=mix(mix(parked,meet,approach),parked,ease((p-.12)/.85));
-        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12||time>=1&&facing>0?side:-side,
-          jump?'jump':'run');
+        const x=mix(mix(parked,meet,ease(intro)),parked,ease((p-.12)/.85));
+        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12||intro>=1&&facing>0?side:-side,jump?'jump':'run');
       });
-      return;
-    }
-
-    // Each integer time is a settled scene. Vehicles first leave along the
-    // previous border, descend the outer rail, then turn onto the new border.
-    const n=Math.ceil(time)-2;
-    const {y,name}=stops[n];
-    const prev=n?stops[n-1].y:hero;
-    const dir=n%2?1:-1;
-    const X=d=>dir===1?d:width-d;
-    const p=n?time-n-1:(time-1.32)/.68;
-    const gap=Math.min(110,Math.max(88,(width-132)/2));
-    const range=Math.max(0,mid-gap-45);
-    const [distance,heading]=along(travel*Math.min(160,range*2),Math.max(1,2*range));
-    const drift=distance-range;
-    const offset=[gap,0,-gap];
-    roam.dataset.scene=name;
-    roam.dataset.row=String(n+1);
-    // Briefly fade at the handoff between the row stunt and the card laps.
-    const nearest=Math.round(time);
-    const route=stops[nearest-2];
-    const distanceToCue=Math.abs(time-nearest);
-    const looping=route?.panes&&distanceToCue<.07;
-    const fade=route?.panes ? clamp(Math.abs(distanceToCue-.07)/.055) : 1;
-    fleet.forEach(v=>v.el.style.opacity=String(fade));
-    if(looping){
-      roam.dataset.scene=route.name;
-      roam.dataset.row=String(nearest-1);
-      circlePanes(route.panes);
-      return;
-    }
-    const finale=name==='showdown';
-    const phase=finale?Math.min(1,p/.56):p;
-    const lane=t=>ease((t-.46)/.54);
-    const barrier=mix(38,mid+gap,.58);
-    if(name==='roadblock'&&p<.74){
-      vehicle(block,X(mix(barrier,block.w/2,ease((p-.55)/.19))),y,-dir);
-    }else{
-      patrol(block,X(width-19),mix(prev,y,ease(phase*1.5)),152);
-    }
-    [bike,car,police].forEach((v,i)=>{
-      const t=clamp((phase-i*.13)/.74);
-      const start=n?mid-offset[i]-drift:[width-42,46,width-22][i];
-      const edge=v.w/2+2;
-      // The bike clears the barricade first. The Camaro brakes before it.
-      let dest=mid+offset[i]+(finale?0:drift);
-      if(name==='roadblock'&&i===1)dest-=Math.min(38,gap*.35)*Math.sin(Math.PI*lane(t));
-      if(t<.24){
-        if(!n&&i===2)vehicle(v,mix(22,width-edge,ease(t/.24)),hero-52,1);
-        else vehicle(v,X(mix(start,edge,ease(t/.24))),prev,-dir);
-      }else if(t<.46){
-        const rail=v.h/2+(i===0?16:2);
-        vehicle(v,X(rail),mix(prev+12,y-30,(t-.24)/.22),1,true);
-      }else{
-        let q=lane(t),lift=0,tilt=0;
-        if((name==='roadblock'||(name==='pursuit'&&n%2===0))&&i===0){
-          const jump=clamp((q-.14)/.86);
-          lift=64*Math.sin(Math.PI*jump);
-          tilt=-dir*22*Math.sin(2*Math.PI*jump);
-        }
-        if(name==='decoy'||(name==='pursuit'&&n%2)){
-          // The Camaro feints down the lane and reverses into formation.
-          if(i===1)dest+=gap*.8*Math.sin(Math.PI*q);
-          if(i===2)tilt=dir*180*Math.sin(Math.PI*q);
-        }
-        vehicle(v,X(mix(edge,dest,q)),y-lift,dir*(q===1&&!finale?heading:1),false,tilt);
-      }
-    });
-    if(finale&&p>.56){
-      const exit=ease((p-.56)/.15);
+    }else if(ending>0){
+      roam.dataset.scene='showdown';
+      const y=stops[lastRow()].y;
+      const exit=ease(ending/.35);
       effects.style.top=(y-72)+'px';
       cast.forEach((_,i)=>{
-        const pace=12*Math.sin(wave+i)*ease((p-.91)/.09);
-        const x=X(mid+offset[i]-exit*22+pace);
-        actor(i,x,y-16*Math.sin(Math.PI*exit),-dir,exit<1?'jump':p<.96?'aim':'run');
+        const pace=12*Math.sin(travel*1.45+i)*ease((ending-.85)/.15);
+        actor(i,drivers[i].x-exit*22+pace,y-16*Math.sin(Math.PI*exit),-1,exit<1?'jump':ending<.9?'aim':'run');
         cast[i].c.style.transformOrigin='center bottom';
         cast[i].c.style.transform+=' scale(.78)';
       });
-      // Two short, silent exchanges at the footer, then pace beside the vehicles.
-      if(p>.72&&p<.94){
-        const shot=(p-.72)/.11;
-        const q=shot%1;
-        const x=X(mix(mid-42,mid+offset[2],shot<1?q:1-q));
+      if(ending>.4&&ending<.84){
+        const shot=(ending-.4)/.22,q=shot%1;
+        const x=mix(drivers[1].x-38,drivers[2].x,shot<1?q:1-q);
         ctx.fillStyle='#ffb323';ctx.fillRect(x-8,41,16,3);
         ctx.fillStyle='#fff2b1';ctx.fillRect(x-3,38,6,9);
       }
-    }
+    }else roam.dataset.scene='chase';
   }
   function tick(now){
     frame=0;
     const seconds=Math.min(.065,(now-(last||now))/1000);
     last=now;
     travel+=seconds;
-    // Skip completely offscreen rows on long jumps instead of fast-forwarding.
-    if(Math.abs(target-time)>1.5){
-      const current=time<=1 ? hero : stops[Math.ceil(time)-2].y;
-      if(current<scrollY || current>scrollY+innerHeight){
-        time=target-Math.sign(target-time);
-      }
-    }
-    const delta=target-time;
-    const step=seconds*.42;
-    time+=Math.sign(delta)*Math.min(step,Math.abs(delta));
-    paint();
+    paint(seconds);
     schedule();
   }
   function schedule(){
