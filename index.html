@@ -199,8 +199,8 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .design-card>img{border-bottom:3px solid var(--black)}
 .mediabox>img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:var(--bone2);border-bottom:3px solid var(--black);display:block}
 .mediabox{position:relative;display:block}
-.mediabox .rackvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bone2);opacity:1;pointer-events:none;transition:opacity .25s}
-.design-card:hover .rackvid,.design-card.playing .rackvid{opacity:1}
+.mediabox .rackvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bone2);opacity:0;pointer-events:none;transition:opacity .25s}
+body:not(.still) .rackvid.ready{opacity:1}
 .design-copy{padding:14px 16px 16px}
 .design-copy h3{font:30px/.92 "Bebas Neue",sans-serif;margin:0}
 .design-copy p,.concept-note{font:12px/1.45 "Space Mono",monospace;margin:8px 0 0}
@@ -220,7 +220,7 @@ body.still #bpn-roam{display:none}
 .bpn-fb{animation:bpnflash .56s steps(1,end) infinite reverse}
 
 @media(max-width:759px){.hero h1{font-size:clamp(62.4px,16.9vw,98.8px)}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style>
-<link rel="stylesheet" href="rack.css">
+<link rel="stylesheet" href="rack.css?v=20">
 <style>
 /* Header uses the same crisp bitmap alphabet and black / bone / red palette as the tickers. */
 nav.pixel-nav{background:#0c0b0b;color:#ede6da;border-bottom:3px solid #ede6da;gap:14px;isolation:isolate}
@@ -311,7 +311,7 @@ body{font-family:var(--editorial-body)}
 <nav class="top pixel-nav" aria-label="Shop">
   <div class="wordmark pixel-wordmark" aria-label="Bulletproof Nation" role="img"><svg class="nav-pixel-glyph pixel-brand-main" viewBox="0 0 76 9" width="76" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h5v1h-5zM0 1h2v1h-2zM4 1h2v1h-2zM0 2h2v1h-2zM4 2h2v1h-2zM0 3h2v1h-2zM4 3h2v1h-2zM0 4h5v1h-5zM0 5h2v1h-2zM4 5h2v1h-2zM0 6h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM0 8h5v1h-5zM7 0h2v1h-2zM11 0h2v1h-2zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h2v1h-2zM11 4h2v1h-2zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM8 8h4v1h-4zM14 0h2v1h-2zM14 1h2v1h-2zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM14 6h2v1h-2zM14 7h2v1h-2zM14 8h6v1h-6zM21 0h2v1h-2zM21 1h2v1h-2zM21 2h2v1h-2zM21 3h2v1h-2zM21 4h2v1h-2zM21 5h2v1h-2zM21 6h2v1h-2zM21 7h2v1h-2zM21 8h6v1h-6zM28 0h6v1h-6zM28 1h2v1h-2zM28 2h2v1h-2zM28 3h2v1h-2zM28 4h5v1h-5zM28 5h2v1h-2zM28 6h2v1h-2zM28 7h2v1h-2zM28 8h6v1h-6zM35 0h6v1h-6zM37 1h2v1h-2zM37 2h2v1h-2zM37 3h2v1h-2zM37 4h2v1h-2zM37 5h2v1h-2zM37 6h2v1h-2zM37 7h2v1h-2zM37 8h2v1h-2zM42 0h5v1h-5zM42 1h2v1h-2zM46 1h2v1h-2zM42 2h2v1h-2zM46 2h2v1h-2zM42 3h2v1h-2zM46 3h2v1h-2zM42 4h5v1h-5zM42 5h2v1h-2zM42 6h2v1h-2zM42 7h2v1h-2zM42 8h2v1h-2zM49 0h5v1h-5zM49 1h2v1h-2zM53 1h2v1h-2zM49 2h2v1h-2zM53 2h2v1h-2zM49 3h2v1h-2zM53 3h2v1h-2zM49 4h5v1h-5zM49 5h4v1h-4zM49 6h2v1h-2zM52 6h2v1h-2zM49 7h2v1h-2zM53 7h2v1h-2zM49 8h2v1h-2zM53 8h2v1h-2zM57 0h4v1h-4zM56 1h2v1h-2zM60 1h2v1h-2zM56 2h2v1h-2zM60 2h2v1h-2zM56 3h2v1h-2zM60 3h2v1h-2zM56 4h2v1h-2zM60 4h2v1h-2zM56 5h2v1h-2zM60 5h2v1h-2zM56 6h2v1h-2zM60 6h2v1h-2zM56 7h2v1h-2zM60 7h2v1h-2zM57 8h4v1h-4zM64 0h4v1h-4zM63 1h2v1h-2zM67 1h2v1h-2zM63 2h2v1h-2zM67 2h2v1h-2zM63 3h2v1h-2zM67 3h2v1h-2zM63 4h2v1h-2zM67 4h2v1h-2zM63 5h2v1h-2zM67 5h2v1h-2zM63 6h2v1h-2zM67 6h2v1h-2zM63 7h2v1h-2zM67 7h2v1h-2zM64 8h4v1h-4zM70 0h6v1h-6zM70 1h2v1h-2zM70 2h2v1h-2zM70 3h2v1h-2zM70 4h5v1h-5zM70 5h2v1h-2zM70 6h2v1h-2zM70 7h2v1h-2zM70 8h2v1h-2z"/></svg><svg class="nav-pixel-glyph pixel-brand-red" viewBox="0 0 39 9" width="39" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v1h-2zM4 0h2v1h-2zM0 1h3v1h-3zM4 1h2v1h-2zM0 2h3v1h-3zM4 2h2v1h-2zM0 3h6v1h-6zM0 4h2v1h-2zM3 4h3v1h-3zM0 5h2v1h-2zM3 5h3v1h-3zM0 6h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM0 8h2v1h-2zM4 8h2v1h-2zM8 0h4v1h-4zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h6v1h-6zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM14 0h6v1h-6zM16 1h2v1h-2zM16 2h2v1h-2zM16 3h2v1h-2zM16 4h2v1h-2zM16 5h2v1h-2zM16 6h2v1h-2zM16 7h2v1h-2zM16 8h2v1h-2zM21 0h4v1h-4zM22 1h2v1h-2zM22 2h2v1h-2zM22 3h2v1h-2zM22 4h2v1h-2zM22 5h2v1h-2zM22 6h2v1h-2zM22 7h2v1h-2zM21 8h4v1h-4zM27 0h4v1h-4zM26 1h2v1h-2zM30 1h2v1h-2zM26 2h2v1h-2zM30 2h2v1h-2zM26 3h2v1h-2zM30 3h2v1h-2zM26 4h2v1h-2zM30 4h2v1h-2zM26 5h2v1h-2zM30 5h2v1h-2zM26 6h2v1h-2zM30 6h2v1h-2zM26 7h2v1h-2zM30 7h2v1h-2zM27 8h4v1h-4zM33 0h2v1h-2zM37 0h2v1h-2zM33 1h3v1h-3zM37 1h2v1h-2zM33 2h3v1h-3zM37 2h2v1h-2zM33 3h6v1h-6zM33 4h2v1h-2zM36 4h3v1h-3zM33 5h2v1h-2zM36 5h3v1h-3zM33 6h2v1h-2zM37 6h2v1h-2zM33 7h2v1h-2zM37 7h2v1h-2zM33 8h2v1h-2zM37 8h2v1h-2z"/></svg></div>
   <div class="navlinks">
-    <a href="#shop" aria-label="Shop"><svg class="nav-pixel-glyph " viewBox="0 0 27 9" width="27" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h4v1h-4zM0 1h2v1h-2zM4 1h2v1h-2zM0 2h2v1h-2zM0 3h2v1h-2zM1 4h4v1h-4zM4 5h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM1 8h4v1h-4zM7 0h2v1h-2zM11 0h2v1h-2zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h6v1h-6zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM18 2h2v1h-2zM14 3h2v1h-2zM18 3h2v1h-2zM14 4h2v1h-2zM18 4h2v1h-2zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4zM21 0h5v1h-5zM21 1h2v1h-2zM25 1h2v1h-2zM21 2h2v1h-2zM25 2h2v1h-2zM21 3h2v1h-2zM25 3h2v1h-2zM21 4h5v1h-5zM21 5h2v1h-2zM21 6h2v1h-2zM21 7h2v1h-2zM21 8h2v1h-2z"/></svg></a><a href="#lookbook" aria-label="Lookbook"><svg class="nav-pixel-glyph " viewBox="0 0 55 9" width="55" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v1h-2zM0 1h2v1h-2zM0 2h2v1h-2zM0 3h2v1h-2zM0 4h2v1h-2zM0 5h2v1h-2zM0 6h2v1h-2zM0 7h2v1h-2zM0 8h6v1h-6zM8 0h4v1h-4zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h2v1h-2zM11 4h2v1h-2zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM8 8h4v1h-4zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM18 2h2v1h-2zM14 3h2v1h-2zM18 3h2v1h-2zM14 4h2v1h-2zM18 4h2v1h-2zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4zM21 0h2v1h-2zM25 0h2v1h-2zM21 1h2v1h-2zM24 1h2v1h-2zM21 2h4v1h-4zM21 3h3v1h-3zM21 4h3v1h-3zM21 5h4v1h-4zM21 6h2v1h-2zM24 6h2v1h-2zM21 7h2v1h-2zM25 7h2v1h-2zM21 8h2v1h-2zM25 8h2v1h-2zM28 0h5v1h-5zM28 1h2v1h-2zM32 1h2v1h-2zM28 2h2v1h-2zM32 2h2v1h-2zM28 3h2v1h-2zM32 3h2v1h-2zM28 4h5v1h-5zM28 5h2v1h-2zM32 5h2v1h-2zM28 6h2v1h-2zM32 6h2v1h-2zM28 7h2v1h-2zM32 7h2v1h-2zM28 8h5v1h-5zM36 0h4v1h-4zM35 1h2v1h-2zM39 1h2v1h-2zM35 2h2v1h-2zM39 2h2v1h-2zM35 3h2v1h-2zM39 3h2v1h-2zM35 4h2v1h-2zM39 4h2v1h-2zM35 5h2v1h-2zM39 5h2v1h-2zM35 6h2v1h-2zM39 6h2v1h-2zM35 7h2v1h-2zM39 7h2v1h-2zM36 8h4v1h-4zM43 0h4v1h-4zM42 1h2v1h-2zM46 1h2v1h-2zM42 2h2v1h-2zM46 2h2v1h-2zM42 3h2v1h-2zM46 3h2v1h-2zM42 4h2v1h-2zM46 4h2v1h-2zM42 5h2v1h-2zM46 5h2v1h-2zM42 6h2v1h-2zM46 6h2v1h-2zM42 7h2v1h-2zM46 7h2v1h-2zM43 8h4v1h-4zM49 0h2v1h-2zM53 0h2v1h-2zM49 1h2v1h-2zM52 1h2v1h-2zM49 2h4v1h-4zM49 3h3v1h-3zM49 4h3v1h-3zM49 5h4v1h-4zM49 6h2v1h-2zM52 6h2v1h-2zM49 7h2v1h-2zM53 7h2v1h-2zM49 8h2v1h-2zM53 8h2v1h-2z"/></svg></a>
+    <a href="?rack#shop" aria-label="Shop"><svg class="nav-pixel-glyph " viewBox="0 0 27 9" width="27" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h4v1h-4zM0 1h2v1h-2zM4 1h2v1h-2zM0 2h2v1h-2zM0 3h2v1h-2zM1 4h4v1h-4zM4 5h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM1 8h4v1h-4zM7 0h2v1h-2zM11 0h2v1h-2zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h6v1h-6zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM18 2h2v1h-2zM14 3h2v1h-2zM18 3h2v1h-2zM14 4h2v1h-2zM18 4h2v1h-2zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4zM21 0h5v1h-5zM21 1h2v1h-2zM25 1h2v1h-2zM21 2h2v1h-2zM25 2h2v1h-2zM21 3h2v1h-2zM25 3h2v1h-2zM21 4h5v1h-5zM21 5h2v1h-2zM21 6h2v1h-2zM21 7h2v1h-2zM21 8h2v1h-2z"/></svg></a><a href="#lookbook" aria-label="Lookbook"><svg class="nav-pixel-glyph " viewBox="0 0 55 9" width="55" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v1h-2zM0 1h2v1h-2zM0 2h2v1h-2zM0 3h2v1h-2zM0 4h2v1h-2zM0 5h2v1h-2zM0 6h2v1h-2zM0 7h2v1h-2zM0 8h6v1h-6zM8 0h4v1h-4zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h2v1h-2zM11 4h2v1h-2zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM8 8h4v1h-4zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM18 2h2v1h-2zM14 3h2v1h-2zM18 3h2v1h-2zM14 4h2v1h-2zM18 4h2v1h-2zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4zM21 0h2v1h-2zM25 0h2v1h-2zM21 1h2v1h-2zM24 1h2v1h-2zM21 2h4v1h-4zM21 3h3v1h-3zM21 4h3v1h-3zM21 5h4v1h-4zM21 6h2v1h-2zM24 6h2v1h-2zM21 7h2v1h-2zM25 7h2v1h-2zM21 8h2v1h-2zM25 8h2v1h-2zM28 0h5v1h-5zM28 1h2v1h-2zM32 1h2v1h-2zM28 2h2v1h-2zM32 2h2v1h-2zM28 3h2v1h-2zM32 3h2v1h-2zM28 4h5v1h-5zM28 5h2v1h-2zM32 5h2v1h-2zM28 6h2v1h-2zM32 6h2v1h-2zM28 7h2v1h-2zM32 7h2v1h-2zM28 8h5v1h-5zM36 0h4v1h-4zM35 1h2v1h-2zM39 1h2v1h-2zM35 2h2v1h-2zM39 2h2v1h-2zM35 3h2v1h-2zM39 3h2v1h-2zM35 4h2v1h-2zM39 4h2v1h-2zM35 5h2v1h-2zM39 5h2v1h-2zM35 6h2v1h-2zM39 6h2v1h-2zM35 7h2v1h-2zM39 7h2v1h-2zM36 8h4v1h-4zM43 0h4v1h-4zM42 1h2v1h-2zM46 1h2v1h-2zM42 2h2v1h-2zM46 2h2v1h-2zM42 3h2v1h-2zM46 3h2v1h-2zM42 4h2v1h-2zM46 4h2v1h-2zM42 5h2v1h-2zM46 5h2v1h-2zM42 6h2v1h-2zM46 6h2v1h-2zM42 7h2v1h-2zM46 7h2v1h-2zM43 8h4v1h-4zM49 0h2v1h-2zM53 0h2v1h-2zM49 1h2v1h-2zM52 1h2v1h-2zM49 2h4v1h-4zM49 3h3v1h-3zM49 4h3v1h-3zM49 5h4v1h-4zM49 6h2v1h-2zM52 6h2v1h-2zM49 7h2v1h-2zM53 7h2v1h-2zM49 8h2v1h-2zM53 8h2v1h-2z"/></svg></a>
   </div>
   <button id="motion" aria-pressed="true" aria-label="Motion: pixel animation and banner video"><svg class="nav-pixel-glyph " viewBox="0 0 40 9" width="40" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h3v1h-3zM4 1h3v1h-3zM0 2h7v1h-7zM0 3h2v1h-2zM3 3h1v1h-1zM5 3h2v1h-2zM0 4h2v1h-2zM5 4h2v1h-2zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM0 8h2v1h-2zM5 8h2v1h-2zM9 0h4v1h-4zM8 1h2v1h-2zM12 1h2v1h-2zM8 2h2v1h-2zM12 2h2v1h-2zM8 3h2v1h-2zM12 3h2v1h-2zM8 4h2v1h-2zM12 4h2v1h-2zM8 5h2v1h-2zM12 5h2v1h-2zM8 6h2v1h-2zM12 6h2v1h-2zM8 7h2v1h-2zM12 7h2v1h-2zM9 8h4v1h-4zM15 0h6v1h-6zM17 1h2v1h-2zM17 2h2v1h-2zM17 3h2v1h-2zM17 4h2v1h-2zM17 5h2v1h-2zM17 6h2v1h-2zM17 7h2v1h-2zM17 8h2v1h-2zM22 0h4v1h-4zM23 1h2v1h-2zM23 2h2v1h-2zM23 3h2v1h-2zM23 4h2v1h-2zM23 5h2v1h-2zM23 6h2v1h-2zM23 7h2v1h-2zM22 8h4v1h-4zM28 0h4v1h-4zM27 1h2v1h-2zM31 1h2v1h-2zM27 2h2v1h-2zM31 2h2v1h-2zM27 3h2v1h-2zM31 3h2v1h-2zM27 4h2v1h-2zM31 4h2v1h-2zM27 5h2v1h-2zM31 5h2v1h-2zM27 6h2v1h-2zM31 6h2v1h-2zM27 7h2v1h-2zM31 7h2v1h-2zM28 8h4v1h-4zM34 0h2v1h-2zM38 0h2v1h-2zM34 1h3v1h-3zM38 1h2v1h-2zM34 2h3v1h-3zM38 2h2v1h-2zM34 3h6v1h-6zM34 4h2v1h-2zM37 4h3v1h-3zM34 5h2v1h-2zM37 5h3v1h-3zM34 6h2v1h-2zM38 6h2v1h-2zM34 7h2v1h-2zM38 7h2v1h-2zM34 8h2v1h-2zM38 8h2v1h-2z"/></svg></button>
   <button class="cartbtn" id="openCart" aria-label="Open bag"><svg class="nav-pixel-glyph " viewBox="0 0 20 9" width="20" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h5v1h-5zM0 1h2v1h-2zM4 1h2v1h-2zM0 2h2v1h-2zM4 2h2v1h-2zM0 3h2v1h-2zM4 3h2v1h-2zM0 4h5v1h-5zM0 5h2v1h-2zM4 5h2v1h-2zM0 6h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM0 8h5v1h-5zM8 0h4v1h-4zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h6v1h-6zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM17 4h3v1h-3zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4z"/></svg> <span class="cartcount" id="cartCount">0</span></button>
@@ -385,7 +385,27 @@ body{font-family:var(--editorial-body)}
 </div>
 
 <main>
-<section class="shop" id="shop" aria-label="Original garment designs">
+<section class="shop" id="shop" aria-label="Chapter one">
+  <div class="shop-head"><div><p>CHAPTER 01</p><h2>THE RENDEZVOUS</h2></div></div>
+  <div class="story-grid">
+    <div class="beat">
+      <div class="panel"><p>01 / CALIFORNIA BOUND</p>
+        <canvas width="240" height="120" role="img" aria-label="Two roads into the Central Valley. A red Camaro and a motorcycle."></canvas>
+        <p>Two roads into the Central Valley. A red Camaro and a motorcycle.</p>
+      </div>
+      <article class="design-card"><span class="mediabox"><img src="designs/lagoon-back.webp" alt="Back of the lagoon blue tee with a tiger and rose print" width="900" height="900" loading="lazy" decoding="async"><video class="rackvid" autoplay src="rack-lagoon-back.mp4?v=3" muted loop playsinline preload="auto" aria-hidden="true"></video></span><div class="design-copy"><h3>Tiger &amp; Rose Tee</h3><p>Lagoon blue / Back</p><details class="design-view"><summary>See the front</summary><span class="mediabox"><img src="designs/lagoon-front.webp" alt="Front of the lagoon blue tee with a small red chest print" width="900" height="900" loading="lazy" decoding="async"><video class="rackvid" autoplay src="rack-lagoon-front.mp4?v=2" muted loop playsinline preload="auto" aria-hidden="true"></video></span></details></div></article>
+    </div>
+    <div class="beat">
+      <div class="panel"><p>02 / ROOM 12</p>
+        <canvas width="240" height="120" role="img" aria-label="They meet under the motel sign. Neither one opens the bag."></canvas>
+        <p>They meet under the motel sign. Neither one opens the bag.</p>
+      </div>
+      <article class="design-card"><span class="mediabox"><img src="designs/black-no-vacancy-front.webp" alt="Front of a black tee with a red No Vacancy sign" width="900" height="900" loading="lazy" decoding="async"><video class="rackvid" autoplay src="rack-black-no-vacancy-front.mp4?v=2" muted loop playsinline preload="auto" aria-hidden="true"></video></span><div class="design-copy"><h3>No Vacancy Tee</h3><p>Black / Front</p></div></article>
+    </div>
+  </div>
+  <a class="btn solid rack-link" href="?rack#shop">Shop all six designs →</a>
+</section>
+<template id="all-designs"><section class="shop" id="shop" aria-label="Original garment designs">
   <div class="shop-head">
     <div><h2>THE RACK</h2><p>Drop 01 / Original garment mockups</p></div>
   </div>
@@ -398,8 +418,14 @@ body{font-family:var(--editorial-body)}
       <article class="design-card"><span class="mediabox"><img src="designs/lagoon-back.webp" alt="Back of the lagoon blue tee with a tiger and rose print" width="900" height="900" loading="lazy" decoding="async"><video class="rackvid" autoplay src="rack-lagoon-back.mp4?v=3" muted loop playsinline preload="auto" aria-hidden="true"></video></span><div class="design-copy"><h3>Tiger &amp; Rose Tee</h3><p>Lagoon blue / Back</p><details class="design-view"><summary>See the front</summary><span class="mediabox"><img src="designs/lagoon-front.webp" alt="Front of the lagoon blue tee with a small red chest print" width="900" height="900" loading="lazy" decoding="async"><video class="rackvid" autoplay src="rack-lagoon-front.mp4?v=2" muted loop playsinline preload="auto" aria-hidden="true"></video></span></details></div></article>
   </div>
   
-</section>
+<a class="btn solid rack-link" href="./#shop">← The Rendezvous</a></section>
 
+</template>
+<script>
+if(new URLSearchParams(location.search).has('rack')){
+  document.querySelector('#shop').replaceWith(document.querySelector('#all-designs').content.cloneNode(true));
+}
+</script>
 <section class="look" id="lookbook" aria-label="Lookbook">
   <div class="look-in">
     <details class="look-disclosure" id="lookbook-disclosure">
@@ -700,48 +726,19 @@ renderGrid(); renderCart();
 "......O...H...O.................O...H...O.....",
 "......OO.....OO.................OO.....OO.....",
 ".......OO...OO...................OO...OO......"];
-  var police=[
-"................1122................",
-"...............TTTTTT...............",
-"..............T......T..............",
-".............TTTTTTTTTT.............",
-".......KKKKKKKBBBBBBKKKKKKK.........",
-".....KKKKKKKKKBBBBBBKKKKKKKKK.......",
-"....KKKKKKKKKKBBBBBBKKKKKKKKKK......",
-"..KKKKKKKKKKKKBBBBBBKKKKKKKKKKKK....",
-"..ORKKKKKKKKKKBBBBBBKKKKKKKKKKKY....",
-"..SSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....",
-"....OOOO..................OOOO......",
-"....OHHO..................OHHO......",
-"....OOOO..................OOOO......"];
   var pal={"K":K,"R":R,"B":B,"C":C,"W":W,"H":H,"U":U,"D":D,"T":T,"S":S,"O":O,"Y":Y,"1":F,"2":G};
-  function svg(rows,scale){
-    var h=rows.length,w=rows[0].length,out='<svg width="'+(w*scale)+'" height="'+(h*scale)+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">';
-    for(var y=0;y<h;y++){for(var x=0;x<w;x++){var c=rows[y][x];if(c!=="."&&pal[c]){var cls=c==="1"?" class=\"bpn-fr\"":c==="2"?" class=\"bpn-fb\"":"";out+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+pal[c]+'"'+cls+'/>';}}}
-    return out+"</svg>";
-  }
-  var layerEl=document.getElementById("bpn-roam");
-  function make(rows,scale,speed,lag){
-    var el=document.createElement("div");
-    el.className="bpn-spr";
-    el.innerHTML=svg(rows,scale);
-    layerEl.appendChild(el);
-    return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
-  }
-  var bikeSpr=make(bike,1.785,62.4,0),camSpr=make(camaro,1.785,52,170),polSpr=make(police,1.785,52,360),polSpr2=make(police,1.785,52,360),polSpr3=make(police,1.785,52,360);
-  window.bpnFleet=[
-    {el:bikeSpr.el,w:bikeSpr.w,h:bikeSpr.h,factor:1,lag:-2600},
-    {el:camSpr.el,w:camSpr.w,h:camSpr.h,factor:1,lag:-4000},
-    {el:polSpr.el,w:polSpr.w,h:polSpr.h,factor:1,lag:-5400},
-    {el:polSpr2.el,w:polSpr2.w,h:polSpr2.h,factor:1,lag:-4900},
-    {el:polSpr3.el,w:polSpr3.w,h:polSpr3.h,factor:1,lag:-5800}
-  ];
+  window.storyArt={bike,camaro,pal};
 })();
 </script>
 
 <script>
-document.querySelectorAll(".rackvid").forEach(function(v){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
+document.querySelectorAll(".rackvid").forEach(video=>{
+  const ready=()=>video.classList.add('ready');
+  if(video.readyState>=2)ready();
+  video.addEventListener('loadeddata',ready);
+  video.addEventListener('error',()=>video.classList.remove('ready'));
+});
 </script>
-<script src="ladies.js?v=19"></script>
+<script src="ladies.js?v=20"></script>
 <style>/* Live overrides (Gev, Dec 19): hero title +30% mobile, hero buttons +15% desktop. This block sits last so it wins the cascade. */@media(max-width:759px){.hero h1.hero-wordmark{font-size:clamp(36.4px,15.6vw,111.8px)}.hero{min-height:clamp(493px,68svh,900px)}.hero .campaign-video{background:#000}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style></body>
 </html>

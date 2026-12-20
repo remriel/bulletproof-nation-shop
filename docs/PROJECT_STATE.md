@@ -3,3 +3,7 @@ Pages root index.html loads rack.css and ladies.js. ResizeObserver maps original
 
 ## Vehicle interaction (2026-12-19)
 Pixel Ladies independently hop onto their assigned vehicles (blonde: motorcycle; brunette: Camaro), ride for randomized intervals, and hop back onto the responsive page route. The car cabin occludes the entering/exiting sprite and the seated character is drawn within each vehicle. Police patrol remains independent. `ladies.js?v=12`. Three simulated widths (1366, 390, 320 px) passed repeated transitions; actual browser visual verification is separate. Feature branch pending production merge at documentation time.
+
+## 2026-12-20 | Chapter 01, The Rendezvous
+
+Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No Vacancy with two scroll-controlled pixel scenes. Shop opens all six at `?rack#shop`. Motion off shows the settled shots. Chase and shootout deferred. Local Chromium checked rewind, endpoints, reduced motion, toggle and six-card view at 320, 390, 768 and 1440px with media requests blocked. Node syntax and diff checks passed. Next verify Pages after merge.

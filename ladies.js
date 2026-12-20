@@ -1,15 +1,13 @@
 (() => {
   const $ = s => document.querySelector(s);
   const button = $('#motion');
-  const roam = $('#bpn-roam');
   const cast = [false,true].map(dark => {
     const c = document.createElement('canvas');
     c.width = 20;
     c.height = 30;
     c.className = 'runner';
     c.setAttribute('aria-hidden','true');
-    // Keep runners and vehicles inside the same clipped, non-layout layer.
-    (roam || document.body).append(c);
+
     const g = c.getContext('2d');
     const [hair,shine,skin,shirt,pants] = dark
       ? ['#341821','#743833','#ce8059','#211e29','#484353']
@@ -54,130 +52,145 @@
       box(shirt,6,10,4,3);
       g.restore();
     }
-    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0,policeContacts:new Map()};
+    return {c,pose};
   });
-
-  // Two deliberately staged chapters. Scroll position is the story clock.
-  // Existing sprite art is reused; no procedural wandering or repeated chase.
-  const fleet=window.bpnFleet||[];
-  const bike=fleet[0],camaro=fleet[1],police=fleet[2];
-  const hero=$('.hero'),footer=$('body > footer');
+  const {bike,camaro,pal}=window.storyArt;
+  const panels=document.querySelectorAll('.panel canvas');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const clamp=n=>Math.max(0,Math.min(1,n));
-  const ease=n=>{const t=clamp(n);return t*t*(3-2*t)};
-  const mix=(a,b,t)=>a+(b-a)*t;
-  let enabled=true,frame=0,lastY=-1,lastTime=0,intro=0,beatClock=0,idleFrames=0;
-  let width=0,footerTop=0,footerBottom=0,heroBottom=0,viewHeight=0,maxScroll=0;
-  // Only one police car takes part. Leave the two spare models dormant.
-  fleet.slice(3).forEach(v=>{v.el.style.display='none';});
-  // Park the motorcycle without its original baked-in rider.
-  if(bike){
-    bike.el.querySelectorAll('svg rect').forEach(rect=>{
-      const x=Number(rect.getAttribute('x')),y=Number(rect.getAttribute('y'));
-      if(x>=14&&x<=20&&y<=5)rect.setAttribute('visibility','hidden');
+  const night='#171228',cream='#ffebbc',red='#fe3456';
+  const clamp=t=>Math.min(1,Math.max(0,t));
+  const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+  let g;
+  function box(color,x,y,w,h){
+    g.fillStyle=color;
+    g.fillRect(Math.round(x),Math.round(y),w,h);
+  }
+  function vehicle(rows,x,y,parked=false){
+    g.save();
+    g.translate(Math.round(x),y);
+    if(rows===camaro)g.scale(-1,1);
+    rows.forEach((row,j)=>[...row].forEach((pixel,i)=>{
+      if(parked&&rows===bike&&i>=14&&i<=21&&j<=7)return;
+      if(pal[pixel])box(pal[pixel],i-row.length/2,j-rows.length,1,1);
+    }));
+    g.restore();
+  }
+  function sign(text,x,y,w,color){
+    box(night,x-w/2,y,w,15);
+    box(color,x-w/2+1,y+1,w-2,13);
+    box(night,x-w/2+2,y+2,w-4,11);
+    g.font='bold 9px monospace';
+    g.textAlign='center';
+    g.fillStyle=color;
+    g.fillText(text,x,y+10);
+  }
+  function sky(dusk){
+    const colors=dusk?[night,'#32204b','#70325c','#d34e65']:['#a84569','#e56559','#ff9757','#ffc568'];
+    colors.forEach((c,i)=>box(c,0,i*14,240,14));
+    for(let j=-12;j<=12;j++){
+      const r=Math.round(Math.sqrt(144-j*j));
+      if(j<4||j%3)box(cream,dusk?48-r:173-r,24+j,2*r,1);
+    }
+    for(let i=0;i<240;i+=3){
+      const y=39+5*Math.sin(i/11)+4*Math.sin(i/7);
+      box('#592347',i,y,3,30);
+    }
+    box(night,0,54,240,66);
+    box('#423347',0,68,240,52);
+    box('#e69369',0,67,240,1);
+  }
+  function highway(t){
+    sky(false);
+    for(let i=0;i<13;i++){
+      const x=i*22-Math.floor(44*t)%22;
+      box('#683042',x,54,4,12);
+      box('#153038',x-8,47,20,11);
+      box('#357054',x-5,43,14,10);
+      box('#839543',x-3,43,9,3);
+      box('#f3ab55',x+4,50,2,2);
+    }
+    for(let i=0;i<10;i++)box(cream,i*30-60*t,92,16,2);
+    box(cream,134,32,2,33);box(cream,156,32,2,33);
+    sign('CALIFORNIA',145,23,66,cream);
+    const marker=70-30*t;
+    box(night,marker,41,3,25);
+    sign('TIGER & ROSE',Math.round(marker),30,74,'#ffac58');
+    vehicle(bike,23+173*t,87);
+    vehicle(camaro,215-169*t,114);
+  }
+  function motel(t){
+    sky(true);
+    for(let i=0;i<36;i++)box(cream,(i*67)%240,(i*i*13)%32,1,1);
+    box('#9a3d51',0,35,240,32);
+    box(night,0,33,240,5);
+    box(red,0,34,240,2);
+    for(let i=0;i<6;i++){
+      const x=i*42;
+      box(night,x,40,20,20);
+      box('#ff9656',x+2,42,16,16);
+      for(let j=0;j<5;j++)box('#ba4c44',x+2,43+j*3,16,1);
+      box(night,x+23,40,15,27);box('#224157',x+25,42,11,25);
+      box(cream,x+33,54,2,2);
+    }
+    box(night,116,18,6,17);
+    sign('NO VACANCY',119,7,68,red);
+    sign('12',115,39,16,cream);
+    for(let i=0;i<7;i++)box('#926171',i*40,76,2,41);
+    const drive=ease(t/.42),walk=ease((t-.42)/.5);
+    vehicle(bike,21+37*drive,101,drive===1);
+    vehicle(camaro,216-34*drive,101,true);
+    if(drive<1)return;
+    cast.forEach(({c,pose},i)=>{
+      const x=Math.round(68+38*walk);
+      pose(walk===0||walk===1?'idle':'run',Math.floor(walk*12)%4);
+      g.save();
+      g.translate(i?240-x:x,107);
+      if(i)g.scale(-1,1);
+      g.drawImage(c,-10,-30);
+      g.restore();
+    });
+    // The bag stays closed. The last few pixels lower it to the pavement.
+    const x=Math.round(78+42*walk),y=96+Math.round(5*ease((t-.92)/.08));
+    box(night,x-4,y-3,8,4);box('#423347',x-2,y-2,4,2);
+    box(night,x-10,y,20,9);box('#ac2035',x-9,y+1,18,6);
+    box(red,x-8,y+1,16,2);
+    for(const dx of [-6,4])box(night,x+dx,y,2,8);
+    box(cream,x+7,y+2,2,2);
+  }
+  const hero=$('.hero');
+  const opening=document.createElement('canvas');
+  opening.width=240;opening.height=24;
+  opening.style.cssText='position:absolute;bottom:0;left:0;width:min(100%,540px);image-rendering:pixelated;pointer-events:none;z-index:3';
+  opening.setAttribute('aria-hidden','true');
+  if(panels.length)hero.append(opening);
+  function paint(){
+    if(!panels.length)return;
+    const still=document.body.classList.contains('still');
+    const bounds=hero.getBoundingClientRect();
+    g=opening.getContext('2d');
+    g.clearRect(0,0,240,24);
+    if(!still)vehicle(bike,24+245*ease(-bounds.top/bounds.height),22);
+    panels.forEach((canvas,i)=>{
+      const rect=canvas.getBoundingClientRect();
+      // Each shot settles while the corresponding garment is still visible.
+      const t=still?1:ease((innerHeight-rect.top)/(innerHeight*.78));
+      g=canvas.getContext('2d');
+      (i?motel:highway)(t);
     });
   }
-  function measure(){
-    width=document.documentElement.clientWidth;
-    viewHeight=window.innerHeight;
-    footerTop=footer.getBoundingClientRect().top+scrollY;
-    footerBottom=footer.getBoundingClientRect().bottom+scrollY;
-    heroBottom=hero.getBoundingClientRect().bottom+scrollY;
-    // The absolute layer must never contribute to its own height.
-    roam.style.height=Math.ceil(footerBottom)+'px';
-    maxScroll=Math.max(1,Math.ceil(footerBottom)-viewHeight);
-  }
-  function car(v,x,y,rot=0,dir=1,show=true){
-    if(!v)return;
-    v.el.style.visibility=show?'visible':'hidden';
-    v.el.style.opacity=show?'1':'0';
-    v.el.style.transform='translate('+Math.round(x-v.w/2)+'px,'+Math.round(rot===0?y-v.h+3:y-v.h/2)+'px) rotate('+rot+'deg) scaleX('+dir+')';
-  }
-  function person(actor,x,y,dir,action,beat){
-    actor.c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
-    actor.c.dataset.action=action;
-    actor.c.dataset.surface=roam.dataset.scene;
-    const key=action+':'+beat;
-    if(actor.poseKey!==key){actor.pose(action,beat);actor.poseKey=key;}
-  }
-  function paint(now){
-    if(!width||!viewHeight)return;
-    const sy=Math.max(0,scrollY),raw=clamp(sy/maxScroll);
-    const dt=lastTime?Math.min(80,now-lastTime):0;
-    lastTime=now;
-    const delta=lastY<0?0:Math.abs(sy-lastY);
-    lastY=sy;
-    // A brief opening motion establishes the chase even before the first scroll.
-    if(raw>0.005||reduced.matches)intro=1;
-    else intro=clamp(intro+dt*.70/1450);
-    if(delta>0||intro<1){beatClock+=dt*.70;idleFrames=0;}else idleFrames++;
-    const moving=delta>0||intro<1||idleFrames<3;
-    const p=.035*intro+(1-.035*intro)*raw;
-    // Finale begins within the last screenful rather than at a fixed card number.
-    // Expanding/collapsing the lookbook automatically moves the ending.
-    const arrival=clamp(1-(maxScroll-sy)/Math.min(maxScroll*.32,viewHeight*.86));
-    const meet=ease(arrival);
-    const finale=arrival>0;
-    const end=maxScroll-sy<=2;
-    roam.dataset.scene=finale?'rendezvous':'pursuit';
-    roam.dataset.progress=String(raw.toFixed(4));
-    roam.dataset.ended=String(end);
-    const startScreen=Math.min(heroBottom-4,viewHeight-18);
-    const base=Math.min(footerTop-3,sy+mix(startScreen,viewHeight-14,ease(p/.32)));
-    const railX=width-22,railIn=width-66;
-    const policeW=police?police.w:88;
-    const startPolice=policeW/2+5;
-    const startA=Math.min(width-67,startPolice+policeW/2+24);
-    const startB=Math.min(width-22,startA+44);
-    const run=ease(p/.16),turn=ease((p-.16)/.10),peel=ease((p-.53)/.17);
-    const runA=mix(startA,railIn,run),runB=mix(startB,railX,run);
-    let ax=mix(runA,railX,turn),bx=runB;
-    let ay=base-66*turn,by=base;
-    // Chapter 2: they move from the edge to a fixed reunion point at the footer.
-    const center=width/2,spread=Math.min(24,width*.075);
-    ax=mix(ax,center-spread,meet);bx=mix(bx,center+spread,meet);
-    // Stay within the visible stage until the actual footer comes into view.
-    ay=mix(ay,base,meet);by=base;
-    const beat=Math.floor(beatClock/85)%4;
-    const action=end||!moving?'idle':(turn>.95&&!finale?'climb':'run');
-    person(cast[0],Math.max(20,Math.min(width-20,ax)),ay,end?1:finale?-1:1,action,action==='idle'?0:beat);
-    person(cast[1],Math.max(20,Math.min(width-20,bx)),by,end?-1:finale?-1:1,action,action==='idle'?0:beat);
-    // A single trailing patrol exits the scene before the two women regroup.
-    const px=mix(mix(startPolice,Math.max(startPolice,railIn-20-policeW/2-8),run),railX,turn);
-    car(police,mix(px,width+policeW,peel),base-132*turn,90*turn*(1-peel),1,peel<.999&&!finale);
-    // Parked vehicles belong to the footer scene, never roam over merchandise.
-    car(bike,(bike?.w||66)/2+5,footerTop-3,0,1,finale);
-    car(camaro,width-(camaro?.w||88)/2-5,footerTop-3,0,-1,finale);
-  }
-  function tick(now){
-    frame=0;
-    if(!enabled||document.hidden)return;
-    paint(now);
-    // No idle animation loop: settle the pose and stop drawing until scrolling.
-    if(intro<1||idleFrames<3)schedule();
-  }
-  function schedule(){if(enabled&&!document.hidden&&!frame)frame=requestAnimationFrame(tick);}
-  function refresh(){measure();if(enabled&&!document.hidden)paint(performance.now());schedule();}
   function motion(on){
-    enabled=on;
     document.body.classList.toggle('still',!on);
     button.setAttribute('aria-pressed',String(on));
-    if(frame)cancelAnimationFrame(frame);
-    frame=0;lastTime=0;
-    if(on)refresh();
+    document.querySelectorAll('.rackvid').forEach(video=>{
+      if(on)video.play().catch(()=>{});
+      else video.pause();
+    });
+    paint();
   }
-  function onScroll(){if(enabled&&!document.hidden){paint(performance.now());schedule();}}
-  window.addEventListener('scroll',onScroll,{passive:true});
-  window.addEventListener('resize',refresh,{passive:true});
-  window.addEventListener('orientationchange',refresh);
-  if(window.visualViewport)visualViewport.addEventListener('resize',refresh);
-  window.addEventListener('load',refresh);
-  if(document.fonts)document.fonts.ready.then(refresh);
-  const observer=new ResizeObserver(refresh);
-  [hero,$('#shop'),$('#lookbook'),footer].filter(Boolean).forEach(e=>observer.observe(e));
-  $('#lookbook-disclosure')?.addEventListener('toggle',refresh);
-  document.addEventListener('visibilitychange',()=>{lastTime=0;if(!document.hidden)refresh();});
-  reduced.addEventListener('change',schedule);
-  measure();motion(true);
-  button.addEventListener('click',()=>motion(!enabled));
+  button.addEventListener('click',()=>motion(document.body.classList.contains('still')));
+  reduced.addEventListener('change',()=>motion(!reduced.matches));
+  window.addEventListener('scroll',paint,{passive:true});
+  window.addEventListener('resize',paint);
+  new ResizeObserver(paint).observe(document.body);
+  motion(!reduced.matches);
 })();
