@@ -107,15 +107,58 @@
   let travel=0;
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
+  const fleet=[bike,car,police,block];
+  // Cache each card's rounded perimeter in document coordinates. The tangent
+  // turns through a quarter circle at each corner without changing speed.
+  function paneRoute(card,index){
+    const rect=card.getBoundingClientRect();
+    const radius=36, inset=3;
+    const x=rect.left+inset, y=rect.top+scrollY+inset;
+    const w=rect.width-2*inset, h=rect.height-2*inset;
+    const arc=Math.PI*radius/2;
+    const sides=[w,h,w,h].map(size=>size-2*radius);
+    const length=2*(w+h-4*radius)+4*arc;
+    const starts=[[x+radius,y],[x+w,y+radius],[x+w-radius,y+h],[x,y+h-radius]];
+    return {index,length,at(distance){
+      let d=distance%length;
+      for(let i=0;i<4;i++){
+        const [sx,sy]=starts[i], angle=i*Math.PI/2;
+        const dx=Math.cos(angle),dy=Math.sin(angle);
+        if(d<sides[i])return [sx+dx*d,sy+dy*d,angle];
+        d-=sides[i];
+        if(d<arc||i===3){
+          const turn=angle+d/radius;
+          return [sx+dx*sides[i]+radius*(Math.sin(turn)-dy),
+                  sy+dy*sides[i]+radius*(dx-Math.cos(turn)),turn];
+        }
+        d-=arc;
+      }
+    }};
+  }
+  function circlePanes(panes){
+    fleet.forEach((v,i)=>{
+      const column=i%panes.length;
+      const route=panes[column];
+      const count=Math.ceil((fleet.length-column)/panes.length);
+      const phase=Math.floor(i/panes.length)/count+column*.11;
+      const [x,y,angle]=route.at(travel*108+phase*route.length);
+      v.el.dataset.pane=String(route.index+1);
+      v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+angle+'rad)';
+    });
+  }
   function measure(){
     width=document.documentElement.clientWidth;
     hero=bottom($('.hero'));
     effects.width=width;
     roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
-    // Grid siblings share one cue. A new lane starts only at a new rendered row.
-    const rows=[...new Set(cards.map(top))];
-    stops=rows.map((y,i)=>({y,name:['getaway','roadblock','decoy'][i]||'pursuit'}));
-    if(rows.length===2)stops.push({y:Math.max(...cards.map(bottom)),name:'decoy'});
+    const rows=new Map();
+    cards.forEach((card,i)=>{
+      const y=top(card);
+      if(!rows.has(y))rows.set(y,[]);
+      rows.get(y).push(paneRoute(card,i));
+    });
+    stops=Array.from(rows,([y,panes],i)=>({y,panes,name:['getaway','roadblock','decoy'][i]||'pursuit'}));
+    if(rows.size===2)stops.push({y:Math.max(...cards.map(bottom)),name:'decoy',panes:stops[1].panes});
     const look=$('#lookbook-disclosure[open]');
     if(look){
       for(const y of new Set([...look.querySelectorAll('.look-grid figure')].map(top))){
@@ -142,6 +185,7 @@
     schedule();
   }
   function vehicle(v,x,y,dir=1,vertical=false,tilt=0){
+    if(v.el.dataset.pane)delete v.el.dataset.pane;
     const angle=vertical?90*dir:tilt;
 
     v.el.style.transform='translate('+Math.round(x-v.w/2)+'px,'+
@@ -181,6 +225,7 @@
     };
     const wave=travel*1.45;
     if(time<=1.32){
+      fleet.forEach(v=>v.el.style.opacity="1");
       const p=clamp((time-1)/.32);
       roam.dataset.scene=p?'boarding':'meet';
       vehicle(bike,42,hero);
@@ -217,6 +262,19 @@
     const offset=[gap,0,-gap];
     roam.dataset.scene=name;
     roam.dataset.row=String(n+1);
+    // Briefly fade at the handoff between the row stunt and the card laps.
+    const nearest=Math.round(time);
+    const route=stops[nearest-2];
+    const distanceToCue=Math.abs(time-nearest);
+    const looping=route?.panes&&distanceToCue<.07;
+    const fade=route?.panes ? clamp(Math.abs(distanceToCue-.07)/.055) : 1;
+    fleet.forEach(v=>v.el.style.opacity=String(fade));
+    if(looping){
+      roam.dataset.scene=route.name;
+      roam.dataset.row=String(nearest-1);
+      circlePanes(route.panes);
+      return;
+    }
     const finale=name==='showdown';
     const phase=finale?Math.min(1,p/.56):p;
     const lane=t=>ease((t-.46)/.54);
