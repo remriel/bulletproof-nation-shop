@@ -85,7 +85,7 @@
     heroBottom=hero.getBoundingClientRect().bottom+scrollY;
     // The absolute layer must never contribute to its own height.
     roam.style.height=Math.ceil(footerBottom)+'px';
-    maxScroll=Math.max(1,footerBottom-viewHeight);
+    maxScroll=Math.max(1,Math.ceil(footerBottom)-viewHeight);
   }
   function car(v,x,y,rot=0,dir=1,show=true){
     if(!v)return;
@@ -118,7 +118,7 @@
     const arrival=clamp(1-(maxScroll-sy)/Math.min(maxScroll*.32,viewHeight*.86));
     const meet=ease(arrival);
     const finale=arrival>0;
-    const end=arrival>=.999;
+    const end=maxScroll-sy<=2;
     roam.dataset.scene=finale?'rendezvous':'pursuit';
     roam.dataset.progress=String(raw.toFixed(4));
     roam.dataset.ended=String(end);
@@ -157,7 +157,7 @@
     if(intro<1||idleFrames<3)schedule();
   }
   function schedule(){if(enabled&&!document.hidden&&!frame)frame=requestAnimationFrame(tick);}
-  function refresh(){measure();schedule();}
+  function refresh(){measure();if(enabled&&!document.hidden)paint(performance.now());schedule();}
   function motion(on){
     enabled=on;
     document.body.classList.toggle('still',!on);
@@ -166,7 +166,8 @@
     frame=0;lastTime=0;
     if(on)refresh();
   }
-  window.addEventListener('scroll',schedule,{passive:true});
+  function onScroll(){if(enabled&&!document.hidden){paint(performance.now());schedule();}}
+  window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',refresh,{passive:true});
   window.addEventListener('orientationchange',refresh);
   if(window.visualViewport)visualViewport.addEventListener('resize',refresh);
