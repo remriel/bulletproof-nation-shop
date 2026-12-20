@@ -585,11 +585,13 @@ renderGrid(); renderCart();
     layerEl.appendChild(el);
     return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
   }
-  var bikeSpr=make(bike,1.785,62.4,0),camSpr=make(camaro,1.785,52,170),polSpr=make(police,1.785,52,360);
+  var bikeSpr=make(bike,1.785,62.4,0),camSpr=make(camaro,1.785,52,170),polSpr=make(police,1.785,52,360),polSpr2=make(police,1.785,52,360),polSpr3=make(police,1.785,52,360);
   window.bpnFleet=[
     {el:bikeSpr.el,w:bikeSpr.w,h:bikeSpr.h,factor:1,lag:-2600},
     {el:camSpr.el,w:camSpr.w,h:camSpr.h,factor:1,lag:-4000},
-    {el:polSpr.el,w:polSpr.w,h:polSpr.h,factor:1,lag:-5400}
+    {el:polSpr.el,w:polSpr.w,h:polSpr.h,factor:1,lag:-5400},
+    {el:polSpr2.el,w:polSpr2.w,h:polSpr2.h,factor:1,lag:-4900},
+    {el:polSpr3.el,w:polSpr3.w,h:polSpr3.h,factor:1,lag:-5800}
   ];
 })();
 </script>
@@ -606,6 +608,6 @@ document.querySelectorAll(".design-card").forEach(function(card){
   });
 });
 </script>
-<script src="ladies.js?v=14"></script>
+<script src="ladies.js?v=15"></script>
 </body>
 </html>
