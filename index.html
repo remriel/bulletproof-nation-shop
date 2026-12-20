@@ -264,12 +264,19 @@ body{font-family:var(--editorial-body)}
 </style>
 <style>
 /* Slim identity strip: 40% smaller visible glyphs than the two main tickers. */
-.identity-marquee{background:#0c0b0b;border-bottom:1px solid #d92323;overflow:hidden}
-.identity-pixel-ticker{--id-glyph:calc(var(--brand-glyph-height) * .6);--id-height:calc(var(--id-glyph) * 11 / 9);--id-width:calc(var(--id-glyph) * 221 / 9);display:flex;align-items:center;width:100%;height:calc(var(--id-height) + 8px);min-height:0;padding:0;border:0;border-radius:0;background:#0c0b0b;overflow:hidden;text-align:left}
-.identity-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--id-width));height:var(--id-height);background:url('identity-pixel-marquee.svg') repeat-x left center / var(--id-width) var(--id-height);image-rendering:pixelated;animation:identityPixelScroll calc(var(--brand-ticker-duration) * 221 / 140 * .6) linear infinite;will-change:transform}
+.identity-marquee{background:#d92323;border-bottom:1px solid #0c0b0b;overflow:hidden}
+.identity-pixel-ticker{--id-glyph:calc(var(--brand-glyph-height) * .6);--id-height:calc(var(--id-glyph) * 11 / 9);--id-width:calc(var(--id-glyph) * 221 / 9);display:flex;align-items:center;width:100%;height:calc(var(--id-height) + 8px);min-height:0;padding:0;border:0;border-radius:0;background:#d92323;overflow:hidden;text-align:left}
+.identity-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--id-width));height:var(--id-height);background:url('identity-pixel-marquee-red.svg') repeat-x left center / var(--id-width) var(--id-height);image-rendering:pixelated;animation:identityPixelScroll calc(var(--brand-ticker-duration) * 221 / 140 * .6) linear infinite;will-change:transform}
 @keyframes identityPixelScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--id-width)),0,0)}}
 .identity-pixel-ticker[aria-pressed="true"] .identity-pixel-track{animation-play-state:paused}
 .identity-pixel-ticker:focus-visible{outline:2px solid #ede6da;outline-offset:-2px}
+/* Video-first campaign: retain full-bleed footage and anchor the compact copy in the corner. */
+.hero{align-items:flex-end}
+.hero .hero-copy{width:auto;max-width:100%;padding:24px 0 clamp(18px,3vw,36px) clamp(16px,3vw,40px)}
+.hero h1{font-size:clamp(54px,min(12vw,10svh),108px);line-height:.85;letter-spacing:.005em}
+.hero::before{background:radial-gradient(ellipse 78% 68% at 0% 100%,rgba(12,11,11,.82) 0%,rgba(12,11,11,.38) 43%,transparent 86%)}
+.hero .hero-ctas{padding-bottom:0;padding-top:12px}
+@media(max-width:759px){.hero h1{font-size:clamp(48px,13vw,76px)}.hero .hero-copy{padding-left:16px;padding-right:12px}.hero::before{background:linear-gradient(0deg,rgba(12,11,11,.74) 0%,rgba(12,11,11,.25) 24%,transparent 55%)}}
 /* Compact editorial CTAs: 65% of the previous visual height and horizontal padding.
    The transparent link retains a 44px touch target. */
 .hero .hero-ctas{gap:8px;align-items:center}
