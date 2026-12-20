@@ -52,12 +52,16 @@
       box(shirt,6,10,4,3);
       g.restore();
     }
-    return {c,pose,poseKey:''};
+    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0};
   });
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
-  let path=[], duration=0, elapsed=0, last=0, frame=0, measuring=0, motionEnabled=true;
+  let path=[], duration=0, elapsed=0, clock=0, last=0, frame=0, measuring=0, motionEnabled=true;
+  const random=(min,max)=>min+Math.random()*(max-min);
+  const mod=(n,m)=>((n%m)+m)%m;
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const clamp=n=>Math.max(0,Math.min(1,n));
   function measure(){
     const fraction=duration?(elapsed%(2*duration))/(2*duration):0;
     path=[];
@@ -98,23 +102,60 @@
     elapsed=fraction*duration*2;
     paint();
   }
+  // Both actors and vehicles use the same measured, responsive page route.
+  function sample(cycle){
+    cycle=mod(cycle,duration*2);
+    const back=cycle>duration, t=back?duration*2-cycle:cycle;
+    const j=path.findIndex((p,k)=>k>0&&p.time>=t);
+    const a=path[Math.max(0,j-1)], b=path[j<1?path.length-1:j];
+    const f=b.time>a.time?clamp((t-a.time)/(b.time-a.time)):0;
+    const smooth=b.action==='climb'?f*f*(3-2*f):f;
+    const dx=b.x-a.x, dy=b.y-a.y;
+    return {a,b,f,t,back,dx,dy,x:mix(a.x,b.x,smooth),y:mix(a.y,b.y,smooth),dir:(dx<0?-1:1)*(back?-1:1),lift:b.action==='jump'?104*f*(1-f):0};
+  }
+  function seatArt(veh,i){
+    if(veh._seat)return veh._seat;
+    const svg=veh.el.querySelector('svg');
+    const ns='http://www.w3.org/2000/svg';
+    const group=document.createElementNS(ns,'g');
+    group.setAttribute('visibility','hidden');
+    group.setAttribute('shape-rendering','crispEdges');
+    const pixel=(color,x,y,w,h)=>{
+      const rect=document.createElementNS(ns,'rect');
+      Object.entries({fill:color,x,y,width:w,height:h}).forEach(([k,v])=>rect.setAttribute(k,String(v)));
+      group.append(rect);
+    };
+    if(i===0){
+      // Remove the original baked-in red rider so the parked bike is visibly empty.
+      svg.querySelectorAll('rect').forEach(rect=>{
+        const x=Number(rect.getAttribute('x')), y=Number(rect.getAttribute('y'));
+        if(x>=14&&x<=20&&y<=5)rect.setAttribute('visibility','hidden');
+      });
+      svg.style.overflow='visible';
+      pixel('#bf722e',15,-7,5,7);pixel('#ffda78',16,-8,5,3);
+      pixel('#ffc592',19,-5,4,4);pixel('#180f17',22,-4,1,1);
+      pixel('#fff8ed',16,0,6,6);pixel('#ffc592',21,1,4,2);
+      pixel('#ffc592',24,2,4,2);pixel('#180f17',27,3,2,2);
+      pixel('#bc122c',16,6,8,3);pixel('#bc122c',22,8,3,5);
+      pixel('#180f17',21,12,5,2);pixel('#781225',15,7,3,4);
+    }else{
+      // A tiny brunette profile stays inside the Camaro's front side window.
+      pixel('#341821',25,4,3,3);pixel('#743833',25,4,2,1);
+      pixel('#ce8059',27,5,2,2);pixel('#211e29',26,7,4,1);
+    }
+    svg.append(group);veh._seat=group;return group;
+  }
   function paint(){
     if(!duration||path.length<2)return;
     const fleet=window.bpnFleet||[];
     fleet.forEach(veh=>{
-      const cycle=((elapsed*veh.factor+veh.lag)%(duration*2)+duration*2)%(duration*2);
-      const back=cycle>duration;
-      const t=back?duration*2-cycle:cycle;
-      const j=path.findIndex((p,k)=>k && p.time>=t);
-      if(j<1)return;
-      const a=path[j-1], b=path[j];
-      const span=b.time-a.time, f=span>0?(t-a.time)/span:0;
-      const dxs=b.x-a.x, dys=b.y-a.y;
+      const cycle=mod(elapsed*veh.factor+veh.lag,duration*2);
+      const {a,b,f,back,dx:dxs,dy:dys}=sample(cycle);
       const adx=Math.abs(dxs), ady=Math.abs(dys), tot=adx+ady;
       const hShare=tot>0?adx/tot:1;
       const dirx=dxs*(back?-1:1), diry=dys*(back?-1:1);
       let x=a.x, y=a.y, rot=0, flip=1;
-      if(tot>0 && f>=hShare){
+      if(ady>0 && f>=hShare){
         const lf=hShare<1?(f-hShare)/(1-hShare):1;
         x=b.x; y=a.y+dys*lf;
         rot=diry>0?90:270;
@@ -123,40 +164,70 @@
         x=a.x+dxs*lf; y=a.y;
         if(dirx<0)flip=-1;
       }
-      veh._px=x; veh._py=y;
+      veh._px=x; veh._py=y; veh._rot=rot; veh._flip=flip; veh._cycle=cycle;
       const ty=rot===0?y-veh.h+3:y-veh.h/2;
       veh.el.style.opacity='1';
       veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
     });
     cast.forEach((person,i)=>{
       const {c,pose}=person;
-      const cycle=(elapsed+i*1150)%(duration*2);
-      const back=cycle>duration;
-      const t=back?duration*2-cycle:cycle;
-      const j=path.findIndex((p,k)=>k && p.time>=t);
-      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
-      const s=b.action==='climb'?f*f*(3-2*f):f;
-      const x=a.x+(b.x-a.x)*s;
-      let lift=b.action==='jump'?104*f*(1-f):0;
-      let hopping=false;
-      if(b.action==='walk'){
-        fleet.forEach(veh=>{
-          if(veh._px===undefined)return;
-          const dx=Math.abs(x-veh._px), dy=Math.abs((a.y+(b.y-a.y)*s)-veh._py);
-          if(dx<52 && dy<34){
-            const l=58*Math.cos((dx/52)*(Math.PI/2));
-            if(l>lift){lift=l;hopping=true;}
-          }
-        });
+      // The first two fleet entries are the motorcycle and Camaro. The police
+      // sprite remains independent and is never a boarding target.
+      const veh=fleet[i];
+      const hasVehicle=veh&&Number.isFinite(veh._px)&&veh.el.querySelector('svg');
+      if(person.phase===null){
+        person.phase=hasVehicle?veh.lag+(i===0?220:-200):i*1150;
+        person.until=clock+random(3000,7000);
       }
-      const y=a.y+(b.y-a.y)*s-lift;
-      const dir=(b.x<a.x?-1:1)*(back?-1:1);
+      const foot=sample(elapsed+person.phase);
+      let x=foot.x,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
+      const seat=hasVehicle?seatArt(veh,i):null;
+      if(hasVehicle){
+        const seatX=veh._px+veh._flip*(i===0?-2:7);
+        const seatY=veh._py+(i===0?6:34);
+        const roofY=veh._py-22;
+        const horizontal=veh._rot===0&&Math.abs(foot.dy)<2&&Math.abs(foot.dx)>2;
+        const near=Math.abs(foot.x-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
+        if(person.state==='foot'&&clock>=person.until&&horizontal&&near){
+          person.state='enter';person.start=clock;
+        }
+        if(person.state==='enter'){
+          const f=clamp((clock-person.start)/620);
+          x=mix(foot.x,seatX,f);y=mix(foot.y-foot.lift,seatY,f)-176*f*(1-f);
+          dir=veh._flip;act=f<.10?'land':'jump';
+          if(i===1&&f>.5)clip=Math.max(0,Math.min(60,y-roofY));
+          if(f===1){
+            person.state='ride';person.until=clock+random(2500,6000);
+          }
+        }else if(person.state==='ride'){
+          if(clock>=person.until&&veh._rot===0&&Math.abs(sample(veh._cycle).dy)<2){
+            // Rejoin the same route at the vehicle's present position, not the
+            // abandoned pre-ride location. Exit slightly ahead or behind.
+            person.phase=veh._cycle-elapsed+(Math.random()<.5?-180:220);
+            person.state='exit';person.start=clock;
+          }
+        }
+        if(person.state==='exit'){
+          const f=clamp((clock-person.start)/650);
+          const target=sample(elapsed+person.phase);
+          x=mix(seatX,target.x,f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
+          dir=target.dir;act=f>.86?'land':'jump';
+          if(i===1&&f<.5)clip=Math.max(0,Math.min(60,y-roofY));
+          if(f===1){person.state='foot';person.until=clock+random(3500,9000);}
+        }
+        seat.setAttribute('visibility',person.state==='ride'?'visible':'hidden');
+      }else if(person.state!=='foot'){
+        person.state='foot';person.until=clock+random(3000,7000);
+      }
+      c.style.visibility=person.state==='ride'?'hidden':'visible';
+      c.style.opacity='1';
+      c.style.clipPath=clip?'inset(0 0 '+Math.round(clip)+'px 0)':'none';
+      c.style.zIndex=person.state==='enter'||person.state==='exit'?'9991':'10';
       c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
-      c.dataset.surface=b.name;
-      c.dataset.action=b.action;
-      const act=hopping?'jump':b.action;
-      const beat=Math.floor(t/85)%4,key=act+':'+beat;
-      if(person.poseKey!==key){pose(act,beat);person.poseKey=key}
+      c.dataset.surface=foot.b.name;
+      c.dataset.action=person.state==='foot'?act:person.state;
+      const beat=Math.floor(clock/85)%4,key=act+':'+beat;
+      if(person.poseKey!==key){pose(act,beat);person.poseKey=key;}
     });
   }
   function tick(now){
@@ -164,7 +235,9 @@
     if(!motionEnabled||document.hidden)return;
     if(!last)last=now;
     if(now-last>=30&&duration){
-      elapsed=(elapsed+Math.min(80,now-last))%(2*duration);
+      const dt=Math.min(80,now-last);
+      clock+=dt;
+      elapsed=(elapsed+dt)%(2*duration);
       last=now;
       paint();
     }
