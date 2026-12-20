@@ -58,7 +58,6 @@ nav.top{position:sticky;top:0;z-index:40;background:var(--black);border-bottom:3
 .hero .btn.ghost{background:rgba(12,11,11,.35)}
 .hero-tag{display:inline-block;background:var(--black);border:2px solid var(--bone);padding:8px 12px;font-family:"Space Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 .hero-tag b{color:var(--red)}
-.hero .campaign-toggle{position:absolute;right:12px;bottom:12px;z-index:3;min-width:44px;min-height:44px;border:1px solid var(--bone);background:var(--black);color:var(--bone);font:11px "Space Mono",monospace;text-transform:uppercase;padding:0 12px}
 @media(max-width:759px){
   .hero::before{background:linear-gradient(90deg,rgba(12,11,11,.80),rgba(12,11,11,.35)),linear-gradient(0deg,rgba(12,11,11,.72),transparent 70%)}
   .hero h1{font-size:clamp(56px,19vw,130px)}
@@ -218,7 +217,7 @@ body.still #bpn-roam{display:none}
   <div class="navlinks">
     <a href="#shop">Shop</a><a href="#lookbook">Lookbook</a>
   </div>
-  <button id="motion" aria-pressed="true">Pixel motion</button>
+  <button id="motion" aria-pressed="true" aria-label="Motion: pixel animation and banner video">Motion</button>
   <button class="cartbtn" id="openCart" aria-label="Open bag">Bag <span class="cartcount" id="cartCount">0</span></button>
 </nav>
 
@@ -235,24 +234,20 @@ body.still #bpn-roam{display:none}
     </div>
     <div class="hero-tag">The Mark — <b>Crimson Tee</b> · The Relic</div>
   </div>
-  <button class="campaign-toggle" id="campaign-toggle" type="button" aria-label="Play campaign film">Play</button>
 </header>
 <script>
 (() => {
   const video = document.getElementById('campaign-video');
-  const toggle = document.getElementById('campaign-toggle');
   video.muted = true;
   video.defaultMuted = true;
-  const update = () => {
-    toggle.textContent = video.paused ? 'Play' : 'Pause';
-    toggle.setAttribute('aria-label', video.paused ? 'Play campaign film' : 'Pause campaign film');
-  };
-  video.addEventListener('play', update);
-  video.addEventListener('pause', update);
-  toggle.addEventListener('click', () => video.paused ? video.play().catch(update) : video.pause());
   video.autoplay = true;
-  video.play().catch(update);
-  update();
+  const sync = () => {
+    if (document.body.classList.contains('still') || document.hidden) video.pause();
+    else video.play().catch(() => {});
+  };
+  new MutationObserver(sync).observe(document.body, {attributes:true,attributeFilter:['class']});
+  document.addEventListener('visibilitychange', sync);
+  sync();
 })();
 </script>
 
