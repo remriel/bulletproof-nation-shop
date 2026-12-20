@@ -165,13 +165,13 @@
   }
   const lastRow=()=>stops.length-1;
   function dock(i,row){
-    if(row===0)return [[42,hero-9],[width-46,hero-15],[19,hero-96],[width-19,hero-172]][i];
+    if(row===0)return [[42,hero-9],[width-46,hero-15],[19,hero+104],[width-19,hero+176]][i];
     const gap=Math.min(108,(width-88)/3);
     return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
   }
   function measure(){
     width=document.documentElement.clientWidth;
-    hero=bottom($('.hero'));
+    hero=top($('.hero'))+64;
     effects.width=width;
     roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
     const rows=new Map();
@@ -202,7 +202,8 @@
   }
   function choose(){
     const line=scrollY+innerHeight*.75;
-    let next=0;
+    // Leave the banner while it is still visible. Return only near the top.
+    let next=scrollY>(target===0?90:32)?1:0;
     for(let i=1;i<lastRow();i++){
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
