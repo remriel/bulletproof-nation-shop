@@ -263,6 +263,13 @@ body{font-family:var(--editorial-body)}
 :focus-visible{outline:2px solid var(--red);outline-offset:3px;box-shadow:none!important}
 </style>
 <style>
+/* Slim identity strip: 40% smaller visible glyphs than the two main tickers. */
+.identity-marquee{background:#0c0b0b;border-bottom:1px solid #d92323;overflow:hidden}
+.identity-pixel-ticker{--id-glyph:calc(var(--brand-glyph-height) * .6);--id-height:calc(var(--id-glyph) * 11 / 9);--id-width:calc(var(--id-glyph) * 221 / 9);display:flex;align-items:center;width:100%;height:calc(var(--id-height) + 8px);min-height:0;padding:0;border:0;border-radius:0;background:#0c0b0b;overflow:hidden;text-align:left}
+.identity-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--id-width));height:var(--id-height);background:url('identity-pixel-marquee.svg') repeat-x left center / var(--id-width) var(--id-height);image-rendering:pixelated;animation:identityPixelScroll calc(var(--brand-ticker-duration) * 221 / 140 * .6) linear infinite;will-change:transform}
+@keyframes identityPixelScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--id-width)),0,0)}}
+.identity-pixel-ticker[aria-pressed="true"] .identity-pixel-track{animation-play-state:paused}
+.identity-pixel-ticker:focus-visible{outline:2px solid #ede6da;outline-offset:-2px}
 /* Compact editorial CTAs: 65% of the previous visual height and horizontal padding.
    The transparent link retains a 44px touch target. */
 .hero .hero-ctas{gap:8px;align-items:center}
@@ -287,11 +294,23 @@ body{font-family:var(--editorial-body)}
   <button id="motion" aria-pressed="true" aria-label="Motion: pixel animation and banner video"><svg class="nav-pixel-glyph " viewBox="0 0 40 9" width="40" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h3v1h-3zM4 1h3v1h-3zM0 2h7v1h-7zM0 3h2v1h-2zM3 3h1v1h-1zM5 3h2v1h-2zM0 4h2v1h-2zM5 4h2v1h-2zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM0 8h2v1h-2zM5 8h2v1h-2zM9 0h4v1h-4zM8 1h2v1h-2zM12 1h2v1h-2zM8 2h2v1h-2zM12 2h2v1h-2zM8 3h2v1h-2zM12 3h2v1h-2zM8 4h2v1h-2zM12 4h2v1h-2zM8 5h2v1h-2zM12 5h2v1h-2zM8 6h2v1h-2zM12 6h2v1h-2zM8 7h2v1h-2zM12 7h2v1h-2zM9 8h4v1h-4zM15 0h6v1h-6zM17 1h2v1h-2zM17 2h2v1h-2zM17 3h2v1h-2zM17 4h2v1h-2zM17 5h2v1h-2zM17 6h2v1h-2zM17 7h2v1h-2zM17 8h2v1h-2zM22 0h4v1h-4zM23 1h2v1h-2zM23 2h2v1h-2zM23 3h2v1h-2zM23 4h2v1h-2zM23 5h2v1h-2zM23 6h2v1h-2zM23 7h2v1h-2zM22 8h4v1h-4zM28 0h4v1h-4zM27 1h2v1h-2zM31 1h2v1h-2zM27 2h2v1h-2zM31 2h2v1h-2zM27 3h2v1h-2zM31 3h2v1h-2zM27 4h2v1h-2zM31 4h2v1h-2zM27 5h2v1h-2zM31 5h2v1h-2zM27 6h2v1h-2zM31 6h2v1h-2zM27 7h2v1h-2zM31 7h2v1h-2zM28 8h4v1h-4zM34 0h2v1h-2zM38 0h2v1h-2zM34 1h3v1h-3zM38 1h2v1h-2zM34 2h3v1h-3zM38 2h2v1h-2zM34 3h6v1h-6zM34 4h2v1h-2zM37 4h3v1h-3zM34 5h2v1h-2zM37 5h3v1h-3zM34 6h2v1h-2zM38 6h2v1h-2zM34 7h2v1h-2zM38 7h2v1h-2zM34 8h2v1h-2zM38 8h2v1h-2z"/></svg></button>
   <button class="cartbtn" id="openCart" aria-label="Open bag"><svg class="nav-pixel-glyph " viewBox="0 0 20 9" width="20" height="9" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h5v1h-5zM0 1h2v1h-2zM4 1h2v1h-2zM0 2h2v1h-2zM4 2h2v1h-2zM0 3h2v1h-2zM4 3h2v1h-2zM0 4h5v1h-5zM0 5h2v1h-2zM4 5h2v1h-2zM0 6h2v1h-2zM4 6h2v1h-2zM0 7h2v1h-2zM4 7h2v1h-2zM0 8h5v1h-5zM8 0h4v1h-4zM7 1h2v1h-2zM11 1h2v1h-2zM7 2h2v1h-2zM11 2h2v1h-2zM7 3h2v1h-2zM11 3h2v1h-2zM7 4h6v1h-6zM7 5h2v1h-2zM11 5h2v1h-2zM7 6h2v1h-2zM11 6h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM15 0h4v1h-4zM14 1h2v1h-2zM18 1h2v1h-2zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM17 4h3v1h-3zM14 5h2v1h-2zM18 5h2v1h-2zM14 6h2v1h-2zM18 6h2v1h-2zM14 7h2v1h-2zM18 7h2v1h-2zM15 8h4v1h-4z"/></svg> <span class="cartcount" id="cartCount">0</span></button>
 </nav>
+<div class="identity-marquee">
+  <button class="identity-pixel-ticker" type="button" aria-label="Pause scrolling Women-led, Indie, Noir — Drop 01" aria-pressed="false" title="Pause or resume scrolling banner"><span class="identity-pixel-track" aria-hidden="true"></span></button>
+</div>
+<script>
+(() => {
+  const ticker=document.querySelector('.identity-pixel-ticker');
+  ticker.addEventListener('click',()=>{
+    const paused=ticker.getAttribute('aria-pressed')!=='true';
+    ticker.setAttribute('aria-pressed',String(paused));
+    ticker.setAttribute('aria-label',(paused?'Resume':'Pause')+' scrolling Women-led, Indie, Noir — Drop 01');
+  });
+})();
+</script>
 
 <header class="hero">
   <video class="campaign-video" id="campaign-video" src="bpn-smoking-panout.mp4?v=1" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
   <div class="hero-copy">
-    <p class="hero-kicker">Women-led · Indie · Noir — Drop 01</p>
     <h1>BULLET<br><span class="outline">PROOF</span><br><span class="red">NATION</span></h1>
     
     
