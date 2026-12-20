@@ -95,7 +95,6 @@
   const [bike,car,police,block,spare]=window.bpnFleet;
   spare.el.hidden=true;
   const seats=[seatArt(bike,0),seatArt(car,1)];
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const clamp=t=>Math.max(0,Math.min(1,t));
   const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -277,8 +276,7 @@
   document.addEventListener('visibilitychange',()=>{last=0;schedule()});
   const observer=new ResizeObserver(measure);
   [document.body,$('.hero'),$('#shop'),$('#lookbook'),footer,...cards].forEach(e=>observer.observe(e));
-  reduced.addEventListener('change',()=>motion(!reduced.matches));
   button.addEventListener('click',()=>motion(!enabled));
   measure();
-  motion(!reduced.matches);
+  motion(true);
 })();
