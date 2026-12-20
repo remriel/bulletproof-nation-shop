@@ -92,8 +92,7 @@
     }
     svg.append(group);veh._seat=group;return group;
   }
-  const [bike,car,police,block,spare]=window.bpnFleet;
-  spare.el.hidden=true;
+  const [bike,car,police,block]=window.bpnFleet;
   const seats=[seatArt(bike,0),seatArt(car,1)];
   const clamp=t=>Math.max(0,Math.min(1,t));
   const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
@@ -104,6 +103,8 @@
   effects.height=72;
   roam.append(effects);
   let width,hero,stops=[],target=0,time=0,frame=0,last=0,enabled=false;
+  // Scene time follows Rack rows. Travel continues between row changes.
+  let rowProgress=0,travel=0,scrollSpeed=0,previousY=scrollY;
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
   function measure(){
@@ -122,24 +123,38 @@
       }
     }
     stops.push({y:top(footer),name:'showdown'});
+    time=Math.min(time,stops.length+1);
     choose();
-    time=Math.min(time,target+1);
     if(enabled)paint();
   }
   function choose(){
     const end=bottom(footer)-innerHeight-scrollY<=3;
-    const line=scrollY+innerHeight*.74;
+    const line=scrollY+innerHeight*.86;
+    const dy=scrollY-previousY;
+    scrollSpeed=Math.min(2.5,scrollSpeed+Math.abs(dy)/85);
+    previousY=scrollY;
     let next=1;
     stops.forEach(({y,name},i)=>{
       if(name==='showdown' ? end : y<=line)next=i+2;
     });
     target=next;
+    const start=next===1 ? 0 : stops[next-2].y-innerHeight*.86;
+    const finish=next<stops.length ? stops[next-1].y-innerHeight*.86 : bottom(footer)-innerHeight;
+    rowProgress=next>stops.length ? 1 : clamp((scrollY-start)/Math.max(1,finish-start));
+    roam.dataset.progress=String(rowProgress);
+    // Direct scrubbing during a transition. Cap large jumps to keep boarding visible.
+    if(enabled&&dy){
+      const scrub=Math.sign(dy)*Math.min(.16,Math.abs(dy)/400);
+      if(time>target)time=Math.min(stops.length+1,Math.max(target,time+scrub));
+      else if(time<target)time=Math.max(0,Math.min(target,time+scrub));
+      paint();
+    }
     roam.dataset.cue=target===1?'meet':stops[target-2].name;
     schedule();
   }
   function vehicle(v,x,y,dir=1,vertical=false,tilt=0){
-    const angle=vertical?90:tilt;
-    v.el.hidden=false;
+    const angle=vertical?90*dir:tilt;
+
     v.el.style.transform='translate('+Math.round(x-v.w/2)+'px,'+
       Math.round(y-(vertical?v.h/2:v.h-3))+'px) rotate('+angle+'deg) scaleX('+(vertical?1:dir)+')';
     v.el.dataset.axis=vertical?'vertical':'horizontal';
@@ -150,34 +165,55 @@
     c.style.transformOrigin='center';
     c.dataset.action=action;
     c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
-    pose(action,action==='run'?Math.floor(time*20)%4:0);
+    pose(action,action==='run'?Math.floor(travel*11)%4:0);
+  }
+  // Reflect at the ends of each rail. The distance term keeps even a 1px
+  // scroll moving the cast between cues, including near a turnaround.
+  function along(distance,length){
+    const leg=Math.floor(distance/length);
+    const x=distance-leg*length;
+    return leg%2 ? [length-x,-1] : [x,1];
   }
   function paint(){
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
-    for(const v of [bike,car,police,block])v.el.hidden=true;
-    cast.forEach(a=>a.c.hidden=true);
-    seats.forEach(s=>s.setAttribute('visibility','hidden'));
+
+    const riding=time>1.32&&time<=stops.length+.56;
+    cast.forEach((a,i)=>{
+      if(a.c.hidden!==riding){
+        a.c.hidden=riding;
+        seats[i].setAttribute('visibility',riding?'visible':'hidden');
+      }
+    });
     const mid=width/2;
+    // A second cruiser patrols the opposite rail and cuts in for the roadblock.
+    const patrol=(v,x,base,phase)=>{
+      const [d,dir]=along(travel*83+scrollY*1.5+phase,152);
+      vehicle(v,x,base-222+d,dir,true);
+    };
+    const wave=travel*1.45+scrollY*.014;
     if(time<=1.32){
       const p=clamp((time-1)/.32);
       roam.dataset.scene=p?'boarding':'meet';
       vehicle(bike,42,hero);
       vehicle(car,width-46,hero);
-      if(p>0)vehicle(police,22,mix(hero-155,hero-52,ease(p*2)),1,true);
+      patrol(police,19,hero,0);
+      patrol(block,width-19,hero,152);
       cast.forEach((a,i)=>{
         const side=i?1:-1;
-        const meet=mid+side*22;
+        const stride=Math.min(90,width*.15)*(1-.6*rowProgress);
+        const [distance,facing]=along(travel*55+scrollY*1.5,stride);
+        const meet=mid+side*(22+distance*ease((time-.8)/.2));
         const parked=i?width-46:42;
         const approach=ease(time);
         const jump=clamp((p-.65)/.35);
         const x=mix(mix(parked,meet,approach),parked,ease((p-.12)/.85));
-        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12?side:-side,
-          jump?'jump':time<1||p>.12?'run':'idle');
+        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12||time>=1&&facing>0?side:-side,
+          jump?'jump':'run');
       });
       return;
     }
-    seats.forEach(s=>s.setAttribute('visibility','visible'));
+
     // Each integer time is a settled scene. Vehicles first leave along the
     // previous border, descend the outer rail, then turn onto the new border.
     const n=Math.ceil(time)-2;
@@ -186,8 +222,13 @@
     const dir=n%2?1:-1;
     const X=d=>dir===1?d:width-d;
     const p=n?time-n-1:(time-1.32)/.68;
-    const gap=Math.min(110,(width-98)/2);
-    const offset=[gap,0,-gap];
+    const gap=Math.min(110,Math.max(88,(width-132)/2));
+    const range=Math.max(0,mid-gap-45);
+    const [distance,heading]=along(travel*Math.min(160,range*2)+scrollY*1.75,Math.max(1,2*range));
+    const drift=distance-range;
+    // Police close the gap as the reader moves through the row.
+    const closing=Math.max(0,gap-87)*rowProgress;
+    const offset=[gap,0,-gap+closing];
     roam.dataset.scene=name;
     roam.dataset.row=String(n+1);
     const finale=name==='showdown';
@@ -195,14 +236,16 @@
     const lane=t=>ease((t-.46)/.54);
     const barrier=mix(38,mid+gap,.58);
     if(name==='roadblock'&&p<.74){
-      vehicle(block,X(mix(barrier,-block.w,ease((p-.55)/.19))),y,-dir);
+      vehicle(block,X(mix(barrier,block.w/2,ease((p-.55)/.19))),y,-dir);
+    }else{
+      patrol(block,X(width-19),mix(prev,y,ease(phase*1.5)),152);
     }
     [bike,car,police].forEach((v,i)=>{
       const t=clamp((phase-i*.13)/.74);
-      const start=n?mid-offset[i]:[width-42,46,width-22][i];
+      const start=n?mid-offset[i]-drift:[width-42,46,width-22][i];
       const edge=v.w/2+2;
       // The bike clears the barricade first. The Camaro brakes before it.
-      let dest=mid+offset[i];
+      let dest=mid+offset[i]+(finale?0:drift);
       if(name==='roadblock'&&i===1)dest-=Math.min(38,gap*.35)*Math.sin(Math.PI*lane(t));
       if(t<.24){
         if(!n&&i===2)vehicle(v,mix(22,width-edge,ease(t/.24)),hero-52,1);
@@ -222,24 +265,24 @@
           if(i===1)dest+=gap*.8*Math.sin(Math.PI*q);
           if(i===2)tilt=dir*180*Math.sin(Math.PI*q);
         }
-        vehicle(v,X(mix(edge,dest,q)),y-lift,dir,false,tilt);
+        vehicle(v,X(mix(edge,dest,q)),y-lift,dir*(q===1&&!finale?heading:1),false,tilt);
       }
     });
     if(finale&&p>.56){
       const exit=ease((p-.56)/.15);
       effects.style.top=(y-72)+'px';
-      seats.forEach((s,i)=>{
-        s.setAttribute('visibility','hidden');
-        const x=X(mid+offset[i]-exit*22);
-        actor(i,x,y-16*Math.sin(Math.PI*exit),-dir,exit<1?'jump':p<.96?'aim':'idle');
+      cast.forEach((_,i)=>{
+        const pace=12*Math.sin(wave+i)*ease((p-.91)/.09);
+        const x=X(mid+offset[i]-exit*22+pace);
+        actor(i,x,y-16*Math.sin(Math.PI*exit),-dir,exit<1?'jump':p<.96?'aim':'run');
         cast[i].c.style.transformOrigin='center bottom';
         cast[i].c.style.transform+=' scale(.78)';
       });
-      // Two short, silent exchanges at the footer, then hold the final pose.
-      if(p>.72&&p<.74){
+      // Two short, silent exchanges at the footer, then pace beside the vehicles.
+      if(p>.72&&p<.94){
         const shot=(p-.72)/.11;
         const q=shot%1;
-        const x=X(mix(mid-42,mid-gap,shot<1?q:1-q));
+        const x=X(mix(mid-42,mid+offset[2],shot<1?q:1-q));
         ctx.fillStyle='#ffb323';ctx.fillRect(x-8,41,16,3);
         ctx.fillStyle='#fff2b1';ctx.fillRect(x-3,38,6,9);
       }
@@ -249,15 +292,14 @@
     frame=0;
     const seconds=Math.min(.065,(now-(last||now))/1000);
     last=now;
+    travel+=seconds*(1+scrollSpeed*.45);
+    scrollSpeed*=Math.exp(-seconds*5);
     const delta=target-time;
-    let speed=.42;
-    if(target===2)speed=.26;
-    if(target===stops.length+1)speed=.30;
-    const step=seconds*Math.max(speed,(Math.abs(delta)-.9)*3);
+    const speed=target===1 ? .68 : target===stops.length+1 ? .62 : .82;
+    const step=seconds*Math.max(speed+scrollSpeed*.6,(Math.abs(delta)-.65)*5);
     time+=Math.sign(delta)*Math.min(step,Math.abs(delta));
     paint();
-    if(time!==target)schedule();
-    else last=0;
+    schedule();
   }
   function schedule(){
     if(enabled&&!document.hidden&&!frame)frame=requestAnimationFrame(tick);

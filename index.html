@@ -715,33 +715,31 @@ renderGrid(); renderCart();
 "....OHHO..................OHHO......",
 "....OOOO..................OOOO......"];
   var pal={"K":K,"R":R,"B":B,"C":C,"W":W,"H":H,"U":U,"D":D,"T":T,"S":S,"O":O,"Y":Y,"1":F,"2":G};
-  function svg(rows,scale){
-    var h=rows.length,w=rows[0].length,out='<svg width="'+(w*scale)+'" height="'+(h*scale)+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">';
+  function svg(rows,width,height){
+    var h=rows.length,w=rows[0].length,out='<svg width="'+width+'" height="'+height+'" preserveAspectRatio="none" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">';
     for(var y=0;y<h;y++){for(var x=0;x<w;x++){var c=rows[y][x];if(c!=="."&&pal[c]){var cls=c==="1"?" class=\"bpn-fr\"":c==="2"?" class=\"bpn-fb\"":"";out+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+pal[c]+'"'+cls+'/>';}}}
     return out+"</svg>";
   }
   var layerEl=document.getElementById("bpn-roam");
-  function make(rows,scale,speed,lag){
-    var el=document.createElement("div");
+  function make(rows,w=84,h=34){
+    const el=document.createElement("div");
     el.className="bpn-spr";
-    el.innerHTML=svg(rows,scale);
+    el.innerHTML=svg(rows,w,h);
+    // Trim the source grids' transparent margins without shifting seat coordinates.
+    if(rows===camaro)el.firstChild.setAttribute('viewBox','1 3 45 14');
+    if(rows===police)el.firstChild.setAttribute('viewBox','2 0 30 13');
+    el.style.width=w+"px";
+    el.style.height=h+"px";
     layerEl.appendChild(el);
-    return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
+    return {el,w,h};
   }
-  var bikeSpr=make(bike,1.785,62.4,0),camSpr=make(camaro,1.785,52,170),polSpr=make(police,1.785,52,360),polSpr2=make(police,1.785,52,360),polSpr3=make(police,1.785,52,360);
-  window.bpnFleet=[
-    {el:bikeSpr.el,w:bikeSpr.w,h:bikeSpr.h,factor:1,lag:-2600},
-    {el:camSpr.el,w:camSpr.w,h:camSpr.h,factor:1,lag:-4000},
-    {el:polSpr.el,w:polSpr.w,h:polSpr.h,factor:1,lag:-5400},
-    {el:polSpr2.el,w:polSpr2.w,h:polSpr2.h,factor:1,lag:-4900},
-    {el:polSpr3.el,w:polSpr3.w,h:polSpr3.h,factor:1,lag:-5800}
-  ];
+  window.bpnFleet=[make(bike,50,22),make(camaro),make(police),make(police)];
 })();
 </script>
 
 <script>
 document.querySelectorAll(".rackvid").forEach(function(v){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
 </script>
-<script src="ladies.js?v=23"></script>
+<script src="ladies.js?v=24"></script>
 <style>/* Live overrides (Gev, Dec 19): hero title +30% mobile, hero buttons +15% desktop. This block sits last so it wins the cascade. */@media(max-width:759px){.hero h1.hero-wordmark{font-size:clamp(36.4px,15.6vw,111.8px)}.hero{min-height:clamp(493px,68svh,900px)}.hero .campaign-video{background:#000}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style></body>
 </html>
