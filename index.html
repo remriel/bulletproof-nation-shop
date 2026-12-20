@@ -135,12 +135,12 @@ footer{border-top:3px solid var(--bone);padding:30px 16px 40px;background:var(--
 .foot-big{font-family:"Bebas Neue",sans-serif;font-size:clamp(40px,7vw,64px);line-height:.85}
 .foot-big .r{color:var(--red)}
 /* The footer itself is an independently scrolling, seamless pixel ticker. */
-body > footer{padding:0;border-top:2px solid #304e98;background:#080b14}
-.footer-pixel-ticker{--ticker-height:clamp(38.4px,4.8vw,62.4px);--ticker-width:clamp(284.69px,35.586vw,462.62px);position:relative;display:flex;align-items:center;overflow:hidden;width:100%;height:calc(var(--ticker-height) + 14.4px);margin:0;padding:0;border:0;border-radius:0;background:#080b14;cursor:pointer;text-align:left}
-.footer-pixel-track{display:block;flex:0 0 auto;height:var(--ticker-height);width:calc(100% + var(--ticker-width));background-image:url('footer-pixel-ticker.png');background-repeat:repeat-x;background-size:var(--ticker-width) var(--ticker-height);background-position:left center;image-rendering:pixelated;will-change:transform;animation:footerPixelTicker 6.4s linear infinite;animation-play-state:running}
+body > footer{padding:0;border-top:2px solid var(--red);background:var(--black)}
+.footer-pixel-ticker{--ticker-height:clamp(38.4px,4.8vw,62.4px);--ticker-width:clamp(284.69px,35.586vw,462.62px);position:relative;display:flex;align-items:center;overflow:hidden;width:100%;height:calc(var(--ticker-height) + 14.4px);margin:0;padding:0;border:0;border-radius:0;background:var(--black);cursor:pointer;text-align:left}
+.footer-pixel-track{display:block;flex:0 0 auto;height:var(--ticker-height);width:calc(100% + var(--ticker-width));background-image:url('footer-pixel-ticker-brand.png');background-repeat:repeat-x;background-size:var(--ticker-width) var(--ticker-height);background-position:left center;image-rendering:pixelated;will-change:transform;animation:footerPixelTicker 6.4s linear infinite;animation-play-state:running}
 @keyframes footerPixelTicker{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--ticker-width)),0,0)}}
 .footer-pixel-ticker[aria-pressed="true"] .footer-pixel-track{animation-play-state:paused}
-.footer-pixel-ticker:focus-visible{outline:2px solid #e8edff;outline-offset:-3px}
+.footer-pixel-ticker:focus-visible{outline:2px solid var(--bone);outline-offset:-3px}
 footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);letter-spacing:.08em;line-height:1.7;margin:0;max-width:52ch}
 
 /* modal + drawer */
