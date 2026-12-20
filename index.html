@@ -540,19 +540,23 @@ renderGrid(); renderCart();
 "....OO...OO..................OO...OO....",
 ".....OOOOO....................OOOOO....."];
   var camaro=[
-"....................................",
-"...............TTTTTT...............",
-"..............T......T..............",
-".............TTTTTTTTTT.............",
-".......RRRRRRRRRRKKRRRRRR...........",
-".....RRRRRRRRRRRRKKRRRRRRRRR........",
-"....RRRRRRRRRRRRRKKRRRRRRRRRR.......",
-"..RRRRRRRRRRRRRRRKKRRRRRRRRRRRR.....",
-"..OR.............KK...........RY....",
-"..SSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....",
-"....OOOO..................OOOO......",
-"....OHHO..................OHHO......",
-"....OOOO..................OOOO......"];
+"..............................................",
+"..............................................",
+"..............................................",
+"..................RRRKKRRRRR..................",
+"................RTTTTKKRTTTTTRR...............",
+".............RRTTTTTTKKRTTTTTTRRRR............",
+"..........RRRRTTRRRRRKKRRRRRRTTTRRRRR.........",
+".....RRRRRRRRRRRRRRRRKKRRRRRKRRRRRRRRRKKK.....",
+"...RRRRR.....RRRRRRRRRRRRRSRKRRRRR.....KKKRR..",
+"..FFRRR.OOOOO.RRRRRRRRRRRRRRKRRRR.OOOOO.RRRYY.",
+"..FRRR.OO...OO.BBBBBBBBBBBBBKBBB.OO...OO.RRRY.",
+".S.RR.OO.....OO.RRRRRRRRRRRRKRR.OO.....OO.RR.S",
+".S..R.O...H...O.SSSSSSSSSSSSSSS.O...H...O.R..S",
+"......O..HHH..O.................O..HHH..O.....",
+"......O...H...O.................O...H...O.....",
+"......OO.....OO.................OO.....OO.....",
+".......OO...OO...................OO...OO......"];
   var police=[
 "................1122................",
 "...............TTTTTT...............",
@@ -581,7 +585,7 @@ renderGrid(); renderCart();
     layerEl.appendChild(el);
     return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
   }
-  var fleet=[make(camaro,3,52,0),make(bike,3,52,150),make(police,3,52,330)];
+  var fleet=[make(bike,3,62.4,0),make(camaro,3,52,170),make(police,3,52,360)];
   document.addEventListener("restartFleet",()=>requestAnimationFrame(frame));
   var M=4;
   function frame(now){
