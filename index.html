@@ -192,6 +192,11 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .campaign-concepts{max-width:1240px;margin:36px auto 0;border-top:2px solid var(--black)}
 .campaign-concepts[open]>summary{margin-bottom:8px}
 .campaign-concepts .concept-note{margin:0 0 18px}
+
+/* pixel roamers: vehicles patrol the page borders */
+#bpn-roam{position:fixed;inset:0;pointer-events:none;z-index:9990;overflow:hidden}
+.bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
+.bpn-spr svg{display:block;shape-rendering:crispEdges}
 </style>
 </head>
 <body>
@@ -519,6 +524,81 @@ document.querySelectorAll('a[href="#lookbook"]').forEach(function(link){
   link.addEventListener("click",function(){document.getElementById("lookbook-disclosure").open=true;});
 });
 renderGrid(); renderCart();
+</script>
+
+<div id="bpn-roam" aria-hidden="true"></div>
+<script>
+(function(){
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var K="#14100e",R="#c8102e",B="#f2ead8",C="#9aa0a3",W="#0a0a0a",H="#d8d2c4",U="#2456c8",D="#232323";
+  var bike=[
+"........................",
+".............KK.........",
+"............K..K........",
+"...........K...KKK......",
+"..........KK.KK...K.....",
+".....RRRRRRRRR..........",
+"....R..K....K..KKK......",
+"...R..WW......WW..K.....",
+"......W..W....W..W......",
+".......WW......WW......."];
+  var camaro=[
+"............................",
+"...........DDDDDD...........",
+"..........D......D..........",
+".........DDDDDDDDDD.........",
+"....DDDDDDDDDDDDDDDDDDD.....",
+"...DDDDDDDDDDDDDDDDDDDDDD...",
+"..DDDDDDDDDDDDDDDDDDDDDDDD..",
+"..D..WW..............WW..D..",
+".....W..W............W..W...",
+"......WW..............WW...."];
+  var police=[
+".............RRUU...........",
+".............RRUU...........",
+"...........DDDDDD...........",
+"..........D......D..........",
+".........DDDDDDDDDD.........",
+"....DDDDDDBBBBBBDDDDDDDD....",
+"...DDDDDDBBBBBBBBDDDDDDDDD..",
+"..DDDDDDBBBBBBBBDDDDDDDDDD..",
+"..D..WW..............WW..D..",
+".....W..W............W..W...",
+"......WW..............WW...."];
+  var pal={"K":K,"R":R,"B":B,"C":C,"W":W,"H":H,"U":U,"D":D};
+  function svg(rows,scale){
+    var h=rows.length,w=rows[0].length,out='<svg width="'+(w*scale)+'" height="'+(h*scale)+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">';
+    for(var y=0;y<h;y++){for(var x=0;x<w;x++){var c=rows[y][x];if(c!=="."&&pal[c]){out+='<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02" fill="'+pal[c]+'"/>';}}}
+    return out+"</svg>";
+  }
+  var layerEl=document.getElementById("bpn-roam");
+  function make(rows,scale,speed,lag){
+    var el=document.createElement("div");
+    el.className="bpn-spr";
+    el.innerHTML=svg(rows,scale);
+    layerEl.appendChild(el);
+    return {el:el,w:rows[0].length*scale,h:rows.length*scale,speed:speed,lag:lag};
+  }
+  var fleet=[make(camaro,3,52,0),make(bike,3,52,150),make(police,3,52,330)];
+  var M=4;
+  function frame(now){
+    var vw=window.innerWidth,vh=window.innerHeight;
+    var W=vw-2*M,H=vh-2*M,P=2*(W+H);
+    for(var i=0;i<fleet.length;i++){
+      var s=fleet[i];
+      var d=((now*0.001*s.speed - s.lag) % P + P) % P;
+      var x,y,rot;
+      if(d<W){x=M+d;y=M;rot=0;}
+      else if(d<W+H){x=M+W;y=M+(d-W);rot=90;}
+      else if(d<W+H+W){x=M+W-(d-W-H);y=M+H;rot=180;}
+      else{x=M;y=M+H-(d-W-H-W);rot=270;}
+      var bob=Math.sin(now*0.02+i)*1;
+      s.el.style.transform="translate("+(x-s.w/2)+"px,"+(y-s.h/2+bob)+"px) rotate("+rot+"deg)";
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
