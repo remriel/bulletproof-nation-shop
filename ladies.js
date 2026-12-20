@@ -125,6 +125,8 @@
       const j=path.findIndex((p,k)=>k && p.time>=t);
       if(j<1)return;
       const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
+      if(b.action==='jump'){ veh.el.style.opacity='0'; return; }
+      veh.el.style.opacity='1';
       const s=b.action==='climb'?f*f*(3-2*f):f;
       const x=a.x+(b.x-a.x)*s;
       const y=a.y+(b.y-a.y)*s;
