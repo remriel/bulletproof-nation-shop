@@ -63,7 +63,7 @@
     path=[];
     duration=0;
     function to(x,y,name,action='run'){
-      const prev=path.at(-1);
+      const prev=path[path.length-1];
       if(prev) duration+=action==='jump'?540:action==='land'?130:
         Math.max(200,Math.hypot(x-prev.x,y-prev.y)/(action==='climb'?.26:.34));
       path.push({x,y,name,action,time:duration});
