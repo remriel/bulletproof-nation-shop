@@ -57,7 +57,10 @@
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
-  let path=[], duration=0, elapsed=0, clock=0, last=0, frame=0, measuring=0, motionEnabled=true;
+  let path=[], duration=0, elapsed=0, clock=0, last=0, frame=0, measuring=0, motionEnabled=true, routeWidth=0;
+  // Route coordinates represent the actual viewport boundaries (0 and width).
+  // Project each sprite's own footprint onto that full span, not a card inset.
+  const edgeX=(x,left,right=left)=>left+clamp(x/Math.max(1,routeWidth))*Math.max(0,routeWidth-left-right);
   const random=(min,max)=>min+Math.random()*(max-min);
   const mod=(n,m)=>((n%m)+m)%m;
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -73,30 +76,41 @@
       path.push({x,y,name,action,time:duration});
       if(action==='jump') to(x,y,name,'land');
     }
-    const rect=e=>e.getBoundingClientRect();
-    const hero=rect($('.hero')).bottom+scrollY-3;
-    const head=rect($('.shop-head'));
-    const gridEl=$('#original-designs');
-    const right=(gridEl?Math.max(head.right,rect(gridEl).right):head.right)-20;
-    to(28,hero,'hero');
-    to(Math.min(right,rect($('#campaign-toggle')).left-32),hero,'hero');
-    to(Math.min(right-90,rect($('#campaign-toggle')).left-42),head.top+scrollY,'rack','jump');
-    to(right,head.top+scrollY,'rack');
-    to(right,head.bottom+scrollY,'rack','climb');
-    let reverse=true;
+    routeWidth=document.documentElement.clientWidth;
+    const lines=[];
+    const boundary=(el,edge,name)=>{
+      if(!el||!el.getClientRects().length)return;
+      const r=el.getBoundingClientRect();
+      if(r.width<=0||r.height<=0)return;
+      lines.push({y:Math.round(r[edge]+scrollY),name});
+    };
+    // The path follows only horizontal boundaries of real content. Card rows
+    // contribute their top/bottom borders, never an arbitrary internal point.
+    boundary($('.hero'),'bottom','hero');
+    boundary($('.marquee'),'bottom','marquee');
+    boundary($('.shop-head'),'top','rack');
     cards.forEach((card,i)=>{
-      const r=rect(card);
-      if(i && Math.abs(r.top-rect(cards[i-1]).top)<4) return;
-      const row=cards.filter(e=>Math.abs(rect(e).top-r.top)<4);
-      if(reverse) row.reverse();
-      for(const item of row){
-        const b=rect(item), name='card-'+(cards.indexOf(item)+1);
-        to(reverse?b.right-20:b.left+20,b.top+scrollY,name,'jump');
-        to(reverse?b.left+20:b.right-20,b.top+scrollY,name);
-      }
-      const edge=reverse?head.left:head.right;
-      if(i+row.length<cards.length) to(edge,r.bottom+scrollY,'seam','climb');
-      reverse=!reverse;
+      boundary(card,'top','card-'+(i+1)+'-top');
+      boundary(card,'bottom','card-'+(i+1)+'-bottom');
+    });
+    boundary($('#shop'),'bottom','rack-end');
+    boundary($('#lookbook'),'top','lookbook');
+    document.querySelectorAll('#lookbook-disclosure[open] .look-grid figure').forEach((figure,i)=>{
+      boundary(figure,'top','lookbook-'+(i+1)+'-top');
+      boundary(figure,'bottom','lookbook-'+(i+1)+'-bottom');
+    });
+    boundary($('body > footer'),'top','footer');
+    boundary($('body > footer'),'bottom','page-end');
+    // Multiple cards in a row share one lane; skip nearly coincident lines.
+    // Every horizontal leg spans the entire screen, every vertical leg is
+    // exactly on a screen edge. No diagonal or interior vertical shortcuts.
+    const lanes=lines.sort((a,b)=>a.y-b.y).filter((line,i,all)=>i===0||line.y-all[i-1].y>=36);
+    let edge=0;
+    lanes.forEach((line,i)=>{
+      if(i===0)to(edge,line.y,line.name);
+      else to(edge,line.y,line.name,'climb');
+      edge=edge===0?routeWidth:0;
+      to(edge,line.y,line.name);
     });
     const roam=document.getElementById('bpn-roam');
     if(roam)roam.style.height=document.documentElement.scrollHeight+'px';
@@ -147,7 +161,7 @@
     svg.append(group);veh._seat=group;return group;
   }
   function paint(){
-    if(!duration||path.length<2)return;
+    if(!duration||path.length<2||!routeWidth)return;
     const fleet=window.bpnFleet||[];
     fleet.forEach(veh=>{
       const cycle=mod(elapsed*veh.factor+veh.lag,duration*2);
@@ -165,7 +179,14 @@
         x=a.x+dxs*lf; y=a.y;
         if(dirx<0)flip=-1;
       }
+      // Horizontal sprites meet the edge nose-first; vertical sprites hug
+      // that same edge with their rotated footprint. Keep all pixels on-screen.
+      const half=rot===0?veh.w/2:veh.h/2;
+      const riderExtra=rot!==0&&veh===fleet[0]&&cast[0].state==='ride'?15:0;
+      x=edgeX(x,half+(rot===270?riderExtra:0),half+(rot===90?riderExtra:0));
       veh._px=x; veh._py=y; veh._rot=rot; veh._flip=flip; veh._cycle=cycle;
+      veh.el.dataset.surface=b.name;
+      veh.el.dataset.axis=ady>0?'vertical':'horizontal';
       const ty=rot===0?y-veh.h+3:y-veh.h/2;
       veh.el.style.opacity='1';
       veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
@@ -181,20 +202,21 @@
         person.until=clock+random(3000,7000);
       }
       const foot=sample(elapsed+person.phase);
-      let x=foot.x,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
+      const footX=edgeX(foot.x,20);
+      let x=footX,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
       const seat=hasVehicle?seatArt(veh,i):null;
       if(hasVehicle){
         const seatX=veh._px+veh._flip*(i===0?-2:7);
         const seatY=veh._py+(i===0?6:34);
         const roofY=veh._py-22;
         const horizontal=veh._rot===0&&Math.abs(foot.dy)<2&&Math.abs(foot.dx)>2;
-        const near=Math.abs(foot.x-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
+        const near=Math.abs(footX-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
         if(person.state==='foot'&&clock>=person.until&&horizontal&&near){
           person.state='enter';person.start=clock;
         }
         if(person.state==='enter'){
           const f=clamp((clock-person.start)/620);
-          x=mix(foot.x,seatX,f);y=mix(foot.y-foot.lift,seatY,f)-176*f*(1-f);
+          x=mix(footX,seatX,f);y=mix(foot.y-foot.lift,seatY,f)-176*f*(1-f);
           dir=veh._flip;act=f<.10?'land':'jump';
           if(i===1&&f>.5)clip=Math.max(0,Math.min(60,y-roofY));
           if(f===1){
@@ -211,7 +233,7 @@
         if(person.state==='exit'){
           const f=clamp((clock-person.start)/650);
           const target=sample(elapsed+person.phase);
-          x=mix(seatX,target.x,f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
+          x=mix(seatX,edgeX(target.x,20),f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
           dir=target.dir;act=f>.86?'land':'jump';
           if(i===1&&f<.5)clip=Math.max(0,Math.min(60,y-roofY));
           if(f===1){person.state='foot';person.until=clock+random(3500,9000);}
@@ -224,8 +246,10 @@
       c.style.opacity='1';
       c.style.clipPath=clip?'inset(0 0 '+Math.round(clip)+'px 0)':'none';
       c.style.zIndex=person.state==='enter'||person.state==='exit'?'9991':'10';
+      x=Math.max(20,Math.min(routeWidth-20,x));
       c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
       c.dataset.surface=foot.b.name;
+      c.dataset.axis=Math.abs(foot.dy)>0?'vertical':'horizontal';
       c.dataset.action=person.state==='foot'?act:person.state;
       const beat=Math.floor(clock/85)%4,key=act+':'+beat;
       if(person.poseKey!==key){pose(act,beat);person.poseKey=key;}
@@ -267,7 +291,9 @@
   const observer=new ResizeObserver(()=>{
     if(!measuring)measuring=requestAnimationFrame(()=>{measuring=0;measure()});
   });
-  [document.body,$('.hero'),$('.shop-head'),...cards].forEach(e=>observer.observe(e));
+  [document.body,$('.hero'),$('.marquee'),$('.shop-head'),$('#shop'),$('#lookbook'),$('body > footer'),...cards].filter(Boolean).forEach(e=>observer.observe(e));
+  const lookbook=$('#lookbook-disclosure');
+  if(lookbook)lookbook.addEventListener('toggle',remeasure);
   document.addEventListener('visibilitychange',syncAnimation);
   measure();
   // Pixel motion is on by default; the nav button can turn it off.
