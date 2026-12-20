@@ -100,23 +100,6 @@
   }
   function paint(){
     if(!duration||path.length<2)return;
-    cast.forEach((person,i)=>{
-      const {c,pose}=person;
-      const cycle=(elapsed+i*1150)%(duration*2);
-      const back=cycle>duration;
-      const t=back?duration*2-cycle:cycle;
-      const j=path.findIndex((p,k)=>k && p.time>=t);
-      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
-      const s=b.action==='climb'?f*f*(3-2*f):f;
-      const x=a.x+(b.x-a.x)*s;
-      const y=a.y+(b.y-a.y)*s-(b.action==='jump'?104*f*(1-f):0);
-      const dir=(b.x<a.x?-1:1)*(back?-1:1);
-      c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
-      c.dataset.surface=b.name;
-      c.dataset.action=b.action;
-      const beat=Math.floor(t/85)%4,key=b.action+':'+beat;
-      if(person.poseKey!==key){pose(b.action,beat);person.poseKey=key}
-    });
     const fleet=window.bpnFleet||[];
     fleet.forEach(veh=>{
       const cycle=((elapsed*veh.factor+veh.lag)%(duration*2)+duration*2)%(duration*2);
@@ -140,9 +123,40 @@
         x=a.x+dxs*lf; y=a.y;
         if(dirx<0)flip=-1;
       }
+      veh._px=x; veh._py=y;
       const ty=rot===0?y-veh.h+3:y-veh.h/2;
       veh.el.style.opacity='1';
       veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
+    });
+    cast.forEach((person,i)=>{
+      const {c,pose}=person;
+      const cycle=(elapsed+i*1150)%(duration*2);
+      const back=cycle>duration;
+      const t=back?duration*2-cycle:cycle;
+      const j=path.findIndex((p,k)=>k && p.time>=t);
+      const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
+      const s=b.action==='climb'?f*f*(3-2*f):f;
+      const x=a.x+(b.x-a.x)*s;
+      let lift=b.action==='jump'?104*f*(1-f):0;
+      let hopping=false;
+      if(b.action==='walk'){
+        fleet.forEach(veh=>{
+          if(veh._px===undefined)return;
+          const dx=Math.abs(x-veh._px), dy=Math.abs((a.y+(b.y-a.y)*s)-veh._py);
+          if(dx<52 && dy<34){
+            const l=58*Math.cos((dx/52)*(Math.PI/2));
+            if(l>lift){lift=l;hopping=true;}
+          }
+        });
+      }
+      const y=a.y+(b.y-a.y)*s-lift;
+      const dir=(b.x<a.x?-1:1)*(back?-1:1);
+      c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
+      c.dataset.surface=b.name;
+      c.dataset.action=b.action;
+      const act=hopping?'jump':b.action;
+      const beat=Math.floor(t/85)%4,key=act+':'+beat;
+      if(person.poseKey!==key){pose(act,beat);person.poseKey=key}
     });
   }
   function tick(now){
