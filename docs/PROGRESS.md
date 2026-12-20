@@ -30,3 +30,5 @@ Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No V
 - 2026-12-20 | Codex | PR 33 live checks passed. Start just below the top red banner. First scroll departure threshold 90px, return at 32px. Local opening positions, four-width orientation/continuity and constant-speed checks passed.
 
 - 2026-12-20 | Codex | Opening anchored to red ticker top. Each police car follows recorded leader positions at 118/136px path distance. Camaro crosses to center pane after a lap. Verified banner alignment and trailing positions at 320 and 1440, four-width full routes and steady pace.
+
+- 2026-12-20 | Codex | Fast scroll resynchronizes both pairs via their existing routes. 720ms catch-up window after boarding, no continuing boost. Local real-time Chromium 594–796ms to selected panes at 390/1440. Four simulated widths passed reversals and top/footer. Small scroll timing remained unchanged.

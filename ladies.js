@@ -188,6 +188,7 @@
     const signature=JSON.stringify(next);
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
+    if(catchUp)catchUp={row:target,elapsed:0,plans:null};
     const oldEnd=lastRow();
     const previous=drivers.slice(0,2).map(a=>stops[a.row]?.panes&&routeFor(a.row,a.i));
     stops=next;
@@ -203,7 +204,9 @@
     });
     choose();
   }
-  function choose(){
+  let catchUp=null;
+  let anchorY=scrollY,anchorTime=performance.now(),fastUntil=0;
+  function choose(event){
     const line=scrollY+innerHeight*.75;
     // Leave the banner while it is still visible. Return only near the top.
     let next=scrollY>(target===0?28:6)?1:0;
@@ -211,6 +214,21 @@
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
+    if(catchUp && catchUp.row!==target)catchUp={row:target,elapsed:0,plans:null};
+    if(event?.type==='scroll'){
+      const now=performance.now();
+      // Net displacement filters out small wheel ticks and trackpad jitter.
+      if(Math.abs(scrollY-anchorY)>Math.max(180,innerHeight*.28)){
+        if(now-anchorTime<180||Math.abs(scrollY-anchorY)>innerHeight*.65)fastUntil=now+180;
+        anchorY=scrollY;anchorTime=now;
+      }else if(now-anchorTime>160){
+        anchorY=scrollY;anchorTime=now;
+      }
+      const lagging=drivers.slice(0,2).some(a=>a.row!==target||(a.link&&a.link.dest!==target));
+      if(now<fastUntil&&!catchUp&&lagging){
+        catchUp={row:target,elapsed:0,plans:null};
+      }
+    }
     roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':'row-'+target;
     schedule();
   }
@@ -234,7 +252,7 @@
     points.push([x,y]);
     a.link={dest,d,down,points};
   }
-  function advance(a,dt){
+  function advance(a,dt,preview=false){
     let budget=a.speed*dt;
     const turn=(angle)=>{
       const diff=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));
@@ -242,7 +260,7 @@
     };
     if(!a.link&&!stops[a.row].panes){
       [a.x,a.y]=dock(a.i,a.row);
-      if(a.row===target||intro<1.32||ending>0){
+      if(a.row===target||(!preview&&(intro<1.32||ending>0))){
         turn(a.row===0?(a.i===0?Math.PI:0):a.i<2?Math.PI:0);
         return;
       }
@@ -293,7 +311,7 @@
   // leader took, even if the reader has already reversed the scroll direction.
   function follow(leader,cop,dt){
     const sample={x:leader.x,y:leader.y,angle:leader.angle,
-      pane:leader.v.el.dataset.pane};
+      pane:paneNumber(leader)};
     const gap=leader.i===0?118:136;
     const trail=cop.trail??=[];
     if(!trail.length){
@@ -306,7 +324,7 @@
     if(!leader.link&&leader.row===0&&intro<1.32){
       const [x,y]=dock(cop.i,0);
       const dx=x-cop.x,dy=y-cop.y;
-      const fraction=Math.min(1,leader.speed*dt/Math.max(.001,Math.hypot(dx,dy)));
+      const fraction=Math.min(1,leader.speed*dt*(catchUp ? 12 : 1)/Math.max(.001,Math.hypot(dx,dy)));
       cop.x+=dx*fraction;cop.y+=dy*fraction;
       cop.angle=leader.i===0?Math.PI:0;
       cop.v.el.dataset.pane='0';
@@ -336,8 +354,42 @@
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+a.up+')';
     if(a.i>=2)return;
-    const pane=!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0;
-    v.el.dataset.pane=String(pane);
+    v.el.dataset.pane=paneNumber(a);
+  }
+  function paneNumber(a){
+    return String(!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0);
+  }
+  // Count small path steps on a private cursor. Both leaders reach the new
+  // row together, even when one still has most of a lap before its exit.
+  const quantum=.03;
+  function plan(a){
+    const cursor={...a,link:a.link&&{...a.link,points:a.link.points.slice()}};
+    let steps=0;
+    while((cursor.row!==target||cursor.link)&&steps<6000){
+      advance(cursor,quantum,true);
+      steps++;
+    }
+    // Leave enough trail on the new pane for the entire police car.
+    if(steps&&stops[target].panes)steps+=Math.ceil(180/(quantum*a.speed));
+    return {steps,done:0};
+  }
+  function movePair(i,dt){
+    const leader=drivers[i],cop=drivers[i+2];
+    const path=catchUp?.plans?.[i];
+    if(path?.steps && path.done<path.steps){
+      const progress=clamp(catchUp.elapsed/.72);
+      const end=Math.round(path.steps*(1-(1-progress)**2));
+      while(path.done<end){
+        advance(leader,quantum);
+        follow(leader,cop,quantum);
+        path.done++;
+      }
+    }else{
+      advance(leader,dt);
+      follow(leader,cop,dt);
+    }
+    drawDriver(leader);
+    drawDriver(cop);
   }
   function actor(i,x,y,dir,action){
     const {c,pose}=cast[i];
@@ -357,24 +409,25 @@
     const home=drivers.slice(0,2).every(a=>a.row===0&&!a.link);
     const arrived=drivers.slice(0,2).every(a=>a.row===lastRow()&&!a.link);
     const mid=width/2;
-    const step=dt*.42;
+    const step=dt*(catchUp ? 8 : .42);
     if(home){
       const goal=target===0?1:1.32;
       intro+=Math.sign(goal-intro)*Math.min(step,Math.abs(goal-intro));
     }
-    ending=arrived&&target===lastRow()?clamp(ending+dt*.7):clamp(ending-dt*.7);
+    ending=arrived&&target===lastRow()?clamp(ending+dt*.7):clamp(ending-dt*(catchUp?7:.7));
     const riding=intro>=1.32&&ending===0;
     cast.forEach((a,i)=>{
       a.c.hidden=riding;
       seats[i].setAttribute('visibility',riding?'visible':'hidden');
     });
-    for(let i=0;i<2;i++){
-      const leader=drivers[i],cop=drivers[i+2];
-      advance(leader,dt);
-      drawDriver(leader);
-      follow(leader,cop,dt);
-      drawDriver(cop);
+    if(catchUp&&riding){
+      catchUp.plans??=drivers.slice(0,2).map(plan);
+      catchUp.elapsed+=dt;
     }
+    movePair(0,dt);
+    movePair(1,dt);
+    if(catchUp&&catchUp.elapsed>=.72&&target!==0)catchUp=null;
+    if(home&&target===0&&intro===1)catchUp=null;
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
     if(home&&intro<1.32){
