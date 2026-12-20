@@ -52,7 +52,7 @@
       box(shirt,6,10,4,3);
       g.restore();
     }
-    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0};
+    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0,policeHop:null,policeGap:null};
   });
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
@@ -195,6 +195,40 @@
     }
     svg.append(group);veh._seat=group;return group;
   }
+  // Obstacle clearance is measured against the police sprite's real footprint.
+  // Horizontal passes jump upward; on a vertical rail the runner vaults inward
+  // around the car and lands back on that same rail. Never affect a seated rider.
+  function policeVault(person,foot,footX,police){
+    if(person.state!=='foot'||!police||!Number.isFinite(police._px)){
+      person.policeHop=null;person.policeGap=null;return null;
+    }
+    const vertical=Math.abs(foot.dy)>0;
+    const policeVertical=police._rot!==0;
+    const axis=vertical?'vertical':'horizontal';
+    const gap=vertical?foot.y-police._py:footX-police._px;
+    const crossGap=vertical?Math.abs(footX-police._px):Math.abs(foot.y-police._py);
+    const core=vertical?(policeVertical?police.w:police.h)/2+30:
+      (policeVertical?police.h:police.w)/2+20;
+    const radius=core+42;
+    const sameLane=crossGap<(vertical?35:28);
+    const prior=person.policeGap;
+    const approaching=prior&&prior.axis===axis&&clock>prior.clock&&
+      (Math.abs(prior.gap)-Math.abs(gap))/(clock-prior.clock)>.055;
+    person.policeGap={axis,gap,clock};
+    if(person.policeHop&&(person.policeHop.axis!==axis||!sameLane||Math.abs(gap)>=radius)){
+      person.policeHop=null;
+    }
+    if(!person.policeHop&&sameLane&&Math.abs(gap)<radius&&approaching){
+      person.policeHop={axis};
+    }
+    if(!person.policeHop)return null;
+    // Smooth rise before the overlap, full clearance until the far bumper
+    // passes, and smooth descent. Distance, rather than a timer, sets the arc.
+    const f=clamp((radius-Math.abs(gap))/(radius-core));
+    const lift=f*f*(3-2*f);
+    if(vertical)return {dx:(footX<routeWidth/2?1:-1)*58*lift,dy:0};
+    return {dx:0,dy:-58*lift};
+  }
   function paint(){
     if(lanes.length<2||!routeWidth)return;
     const fleet=window.bpnFleet||[];
@@ -243,13 +277,14 @@
       const footX=edgeX(foot.x,20);
       let x=footX,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
       const seat=hasVehicle?seatArt(veh,i):null;
+      const vault=policeVault(person,foot,footX,fleet[2]);
       if(hasVehicle){
         const seatX=veh._px+veh._flip*(i===0?-2:7);
         const seatY=veh._py+(i===0?6:34);
         const roofY=veh._py-22;
         const horizontal=veh._rot===0&&Math.abs(foot.dy)<2&&Math.abs(foot.dx)>2;
         const near=Math.abs(footX-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
-        if(person.state==='foot'&&clock>=person.until&&horizontal&&near){
+        if(person.state==='foot'&&!vault&&clock>=person.until&&horizontal&&near){
           person.state='enter';person.start=clock;
         }
         if(person.state==='enter'){
@@ -280,10 +315,13 @@
       }else if(person.state!=='foot'){
         person.state='foot';person.until=clock+random(3000,7000);
       }
+      const vaulting=person.state==='foot'&&vault;
+      if(vaulting){x+=vault.dx;y+=vault.dy;act='jump';}
       c.style.visibility=person.state==='ride'?'hidden':'visible';
       c.style.opacity='1';
       c.style.clipPath=clip?'inset(0 0 '+Math.round(clip)+'px 0)':'none';
-      c.style.zIndex=person.state==='enter'||person.state==='exit'?'9991':'10';
+      c.style.zIndex=vaulting||person.state==='enter'||person.state==='exit'?'9991':'10';
+      c.dataset.obstacle=vaulting?'police':'none';
       x=Math.max(20,Math.min(routeWidth-20,x));
       c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
       c.dataset.surface=foot.b.name;
