@@ -70,12 +70,12 @@ nav.top{position:sticky;top:0;z-index:40;background:var(--black);border-bottom:3
 
 /* Inverse pixel marquee: crisp bitmap type, continuous one-tile loop. */
 .marquee{background:var(--bone);color:var(--black);border-bottom:3px solid var(--black);overflow:hidden}
-.top-pixel-ticker{--top-tile:1147.5px;--top-height:24.75px;--top-duration:22.95s;display:flex;align-items:center;width:100%;height:calc(var(--top-height) + 16px);padding:0;border:0;border-radius:0;overflow:hidden;background:var(--bone);color:var(--black);text-align:left}
+.top-pixel-ticker{--top-tile:calc(var(--brand-glyph-height) * 510 / 9);--top-height:calc(var(--brand-glyph-height) * 11 / 9);--top-duration:calc(var(--brand-ticker-duration) * 510 / 140);display:flex;align-items:center;width:100%;height:calc(var(--top-height) + 16px);padding:0;border:0;border-radius:0;overflow:hidden;background:var(--bone);color:var(--black);text-align:left}
 .top-pixel-track{display:block;flex:0 0 auto;width:calc(100% + var(--top-tile));height:var(--top-height);background:url('top-pixel-marquee.svg') repeat-x left center / var(--top-tile) var(--top-height);image-rendering:pixelated;will-change:transform;animation:topPixelScroll var(--top-duration) linear infinite}
 @keyframes topPixelScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--top-tile)),0,0)}}
 .top-pixel-ticker[aria-pressed="true"] .top-pixel-track{animation-play-state:paused}
 .top-pixel-ticker:focus-visible{outline:2px solid var(--red);outline-offset:-3px}
-@media(max-width:480px){.top-pixel-ticker{--top-tile:765px;--top-height:16.5px;--top-duration:15.3s}}
+
 
 
 /* shop */
