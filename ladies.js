@@ -53,14 +53,14 @@
       box(shirt,6,10,4,3);
       g.restore();
     }
-    return {c,pose};
+    return {c,pose,poseKey:''};
   });
 
   // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
-  let path=[], duration=0, elapsed=0, last=0, frame;
+  let path=[], duration=0, elapsed=0, last=0, frame=0, measuring=0, motionEnabled=true;
   function measure(){
-    const fraction=duration?elapsed/duration:0;
+    const fraction=duration?(elapsed%(2*duration))/(2*duration):0;
     path=[];
     duration=0;
     function to(x,y,name,action='run'){
@@ -94,46 +94,62 @@
       if(i+row.length<cards.length) to(edge,r.bottom+scrollY,'seam','climb');
       reverse=!reverse;
     });
-    elapsed=fraction*duration;
+    elapsed=fraction*duration*2;
     paint();
   }
   function paint(){
-    cast.forEach(({c,pose},i)=>{
+    if(!duration||path.length<2)return;
+    cast.forEach((person,i)=>{
+      const {c,pose}=person;
       const cycle=(elapsed+i*1150)%(duration*2);
       const back=cycle>duration;
       const t=back?duration*2-cycle:cycle;
       const j=path.findIndex((p,k)=>k && p.time>=t);
       const a=path[j-1], b=path[j], f=(t-a.time)/(b.time-a.time);
-      const x=a.x+(b.x-a.x)*f;
-      const y=a.y+(b.y-a.y)*f-(b.action==='jump'?104*f*(1-f):0);
+      const s=b.action==='climb'?f*f*(3-2*f):f;
+      const x=a.x+(b.x-a.x)*s;
+      const y=a.y+(b.y-a.y)*s-(b.action==='jump'?104*f*(1-f):0);
       const dir=(b.x<a.x?-1:1)*(back?-1:1);
       c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
       c.dataset.surface=b.name;
       c.dataset.action=b.action;
-      pose(b.action,Math.floor(t/85)%4);
+      const beat=Math.floor(t/85)%4,key=b.action+':'+beat;
+      if(person.poseKey!==key){pose(b.action,beat);person.poseKey=key}
     });
   }
   function tick(now){
-    if(now-last>=32){
+    frame=0;
+    if(!motionEnabled||document.hidden)return;
+    if(!last)last=now;
+    if(now-last>=30&&duration){
       elapsed=(elapsed+Math.min(80,now-last))%(2*duration);
       last=now;
       paint();
     }
     frame=requestAnimationFrame(tick);
   }
+  function syncAnimation(){
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;
+    last=0;
+    if(motionEnabled&&!document.hidden)frame=requestAnimationFrame(tick);
+  }
   function motion(on){
-    cancelAnimationFrame(frame);
-    const stopped=document.body.classList.contains('still');
+    const wasOn=motionEnabled;
+    motionEnabled=on;
     document.body.classList.toggle('still',!on);
     button.setAttribute('aria-pressed',String(on));
-    if(on && stopped) document.dispatchEvent(new Event('restartFleet'));
-    if(on) frame=requestAnimationFrame(tick);
-    else {elapsed=0;paint()}
+    if(on&&!wasOn)document.dispatchEvent(new Event('restartFleet'));
+    syncAnimation();
   }
-  const observer=new ResizeObserver(measure);
+  const observer=new ResizeObserver(()=>{
+    if(!measuring)measuring=requestAnimationFrame(()=>{measuring=0;measure()});
+  });
   [document.body,$('.hero'),$('.shop-head'),...cards].forEach(e=>observer.observe(e));
+  document.addEventListener('visibilitychange',syncAnimation);
   measure();
+  // Honor OS changes immediately; a person can explicitly turn motion back on.
   motion(!reduce.matches);
-  reduce.onchange=()=>motion(!reduce.matches);
-  button.onclick=()=>motion(document.body.classList.contains('still'));
+  reduce.addEventListener('change',()=>motion(!reduce.matches));
+  button.addEventListener('click',()=>motion(!motionEnabled));
 })();
