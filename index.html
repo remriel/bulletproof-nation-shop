@@ -211,7 +211,7 @@ footer p{font-family:"Space Mono",monospace;font-size:11px;color:var(--mut);lett
 .campaign-concepts .concept-note{margin:0 0 18px}
 
 /* pixel roamers: vehicles patrol the page borders */
-#bpn-roam{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:9990;overflow:hidden}
+#bpn-roam{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:35;overflow:hidden}
 body.still #bpn-roam{display:none}
 .bpn-spr{position:absolute;left:0;top:0;will-change:transform;image-rendering:pixelated}
 .bpn-spr svg{display:block;shape-rendering:crispEdges}
@@ -742,6 +742,6 @@ renderGrid(); renderCart();
 <script>
 document.querySelectorAll(".rackvid").forEach(function(v){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
 </script>
-<script src="ladies.js?v=18"></script>
+<script src="ladies.js?v=19"></script>
 <style>/* Live overrides (Gev, Dec 19): hero title +30% mobile, hero buttons +15% desktop. This block sits last so it wins the cascade. */@media(max-width:759px){.hero h1.hero-wordmark{font-size:clamp(36.4px,15.6vw,111.8px)}.hero{min-height:clamp(493px,68svh,900px)}.hero .campaign-video{background:#000}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style></body>
 </html>
