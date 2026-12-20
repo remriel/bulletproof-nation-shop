@@ -104,7 +104,7 @@
   roam.append(effects);
   let width,hero,stops=[],target=0,time=0,frame=0,last=0,enabled=false;
   // Scene time follows Rack rows. Travel continues between row changes.
-  let rowProgress=0,travel=0,scrollSpeed=0,previousY=scrollY;
+  let travel=0;
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
   function measure(){
@@ -128,27 +128,16 @@
     if(enabled)paint();
   }
   function choose(){
-    const end=bottom(footer)-innerHeight-scrollY<=3;
-    const line=scrollY+innerHeight*.86;
-    const dy=scrollY-previousY;
-    scrollSpeed=Math.min(2.5,scrollSpeed+Math.abs(dy)/85);
-    previousY=scrollY;
+    // Scroll chooses a scene only. A small buffer prevents trackpad jitter
+    // around a row boundary from repeatedly reversing the transition.
+    const remaining=bottom(footer)-innerHeight-scrollY;
+    const line=scrollY+innerHeight*.75;
     let next=1;
     stops.forEach(({y,name},i)=>{
-      if(name==='showdown' ? end : y<=line)next=i+2;
+      const active=target>=i+2;
+      if(name==='showdown' ? remaining<=(active?28:3) : y<=line+(active?24:0))next=i+2;
     });
     target=next;
-    const start=next===1 ? 0 : stops[next-2].y-innerHeight*.86;
-    const finish=next<stops.length ? stops[next-1].y-innerHeight*.86 : bottom(footer)-innerHeight;
-    rowProgress=next>stops.length ? 1 : clamp((scrollY-start)/Math.max(1,finish-start));
-    roam.dataset.progress=String(rowProgress);
-    // Direct scrubbing during a transition. Cap large jumps to keep boarding visible.
-    if(enabled&&dy){
-      const scrub=Math.sign(dy)*Math.min(.16,Math.abs(dy)/400);
-      if(time>target)time=Math.min(stops.length+1,Math.max(target,time+scrub));
-      else if(time<target)time=Math.max(0,Math.min(target,time+scrub));
-      paint();
-    }
     roam.dataset.cue=target===1?'meet':stops[target-2].name;
     schedule();
   }
@@ -167,8 +156,7 @@
     c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
     pose(action,action==='run'?Math.floor(travel*11)%4:0);
   }
-  // Reflect at the ends of each rail. The distance term keeps even a 1px
-  // scroll moving the cast between cues, including near a turnaround.
+  // Reflect at the ends of each rail using elapsed time alone.
   function along(distance,length){
     const leg=Math.floor(distance/length);
     const x=distance-leg*length;
@@ -188,10 +176,10 @@
     const mid=width/2;
     // A second cruiser patrols the opposite rail and cuts in for the roadblock.
     const patrol=(v,x,base,phase)=>{
-      const [d,dir]=along(travel*83+scrollY*1.5+phase,152);
+      const [d,dir]=along(travel*83+phase,152);
       vehicle(v,x,base-222+d,dir,true);
     };
-    const wave=travel*1.45+scrollY*.014;
+    const wave=travel*1.45;
     if(time<=1.32){
       const p=clamp((time-1)/.32);
       roam.dataset.scene=p?'boarding':'meet';
@@ -201,8 +189,8 @@
       patrol(block,width-19,hero,152);
       cast.forEach((a,i)=>{
         const side=i?1:-1;
-        const stride=Math.min(90,width*.15)*(1-.6*rowProgress);
-        const [distance,facing]=along(travel*55+scrollY*1.5,stride);
+        const stride=Math.min(90,width*.15);
+        const [distance,facing]=along(travel*55,stride);
         const meet=mid+side*(22+distance*ease((time-.8)/.2));
         const parked=i?width-46:42;
         const approach=ease(time);
@@ -224,11 +212,9 @@
     const p=n?time-n-1:(time-1.32)/.68;
     const gap=Math.min(110,Math.max(88,(width-132)/2));
     const range=Math.max(0,mid-gap-45);
-    const [distance,heading]=along(travel*Math.min(160,range*2)+scrollY*1.75,Math.max(1,2*range));
+    const [distance,heading]=along(travel*Math.min(160,range*2),Math.max(1,2*range));
     const drift=distance-range;
-    // Police close the gap as the reader moves through the row.
-    const closing=Math.max(0,gap-87)*rowProgress;
-    const offset=[gap,0,-gap+closing];
+    const offset=[gap,0,-gap];
     roam.dataset.scene=name;
     roam.dataset.row=String(n+1);
     const finale=name==='showdown';
@@ -292,11 +278,16 @@
     frame=0;
     const seconds=Math.min(.065,(now-(last||now))/1000);
     last=now;
-    travel+=seconds*(1+scrollSpeed*.45);
-    scrollSpeed*=Math.exp(-seconds*5);
+    travel+=seconds;
+    // Skip completely offscreen rows on long jumps instead of fast-forwarding.
+    if(Math.abs(target-time)>1.5){
+      const current=time<=1 ? hero : stops[Math.ceil(time)-2].y;
+      if(current<scrollY || current>scrollY+innerHeight){
+        time=target-Math.sign(target-time);
+      }
+    }
     const delta=target-time;
-    const speed=target===1 ? .68 : target===stops.length+1 ? .62 : .82;
-    const step=seconds*Math.max(speed+scrollSpeed*.6,(Math.abs(delta)-.65)*5);
+    const step=seconds*.42;
     time+=Math.sign(delta)*Math.min(step,Math.abs(delta));
     paint();
     schedule();
