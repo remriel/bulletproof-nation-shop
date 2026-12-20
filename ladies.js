@@ -106,7 +106,15 @@
       // existing nodes to the corresponding measured border at the new size.
       for(const track of tracks){
         if(!track.path.length){
-          track.path.push({x:0,y:lanes[0].y,name:lanes[0].name,action:'run',time:0});
+          // Split the opening chase across the top and bottom of the page.
+          // Seed only once; reflow must not restart the patrols.
+          const bottom=track.index===1||track.index===3;
+          const line=bottom?lanes[lanes.length-1]:lanes[track.index===4?1:0];
+          const fleet=window.bpnFleet||[];
+          const lag=fleet[track.index]?.lag||0;
+          const lead=track.index<2?200:0;
+          track.sweep=bottom?-1:1;
+          track.path.push({x:track.index===4?routeWidth:0,y:line.y,name:line.name,action:'run',time:elapsed+lag-lead});
         }else{
           for(const p of track.path){
             const line=lanes.find(l=>l.name===p.name)||lanes.reduce((best,l)=>Math.abs(l.y-p.y)<Math.abs(best.y-p.y)?l:best);
@@ -137,7 +145,7 @@
       }
       // Police prefer the recent trail of one of the women, with independent
       // decisions at real junctions. The third patrol alternates its target.
-      if(track.index>=2&&Math.random()<.78){
+      if(prev&&track.index>=2&&Math.random()<.78){
         const k=track.index===4?Math.floor(a.time/18000)%2:track.index-2;
         const target=cast[k],fleet=window.bpnFleet||[];
         const phase=target.state==='ride'?fleet[k]?.lag:target.phase;
@@ -288,7 +296,7 @@
       const veh=fleet[i];
       const hasVehicle=veh&&Number.isFinite(veh._px)&&veh.el.querySelector('svg');
       if(person.phase===null){
-        person.phase=hasVehicle?veh.lag+(i===0?220:-200):i*1150;
+        person.phase=hasVehicle?veh.lag+(i===0?220:420):i*1150;
         person.until=clock+random(3000,7000);
       }
       const track=tracks[i];
