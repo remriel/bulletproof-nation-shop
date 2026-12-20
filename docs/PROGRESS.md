@@ -10,3 +10,5 @@ Dot follow-through: REMY Chrome observed live hero/rack/card runs, jumps and cli
 Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No Vacancy with two scroll-controlled pixel scenes. Shop opens all six at `?rack#shop`. Motion off shows the settled shots. Chase and shootout deferred. Local Chromium checked rewind, endpoints, reduced motion, toggle and six-card view at 320, 390, 768 and 1440px with media requests blocked. Node syntax and diff checks passed. Next verify Pages after merge.
 
 - 2026-12-20 | Codex | Restore storefront to 42daf6d, two Pages releases before f27d747. All site files match the target. JS syntax passed. Verify Pages after merge.
+
+- 2026-12-20 | Codex | Inline pixel chase from 1cc1a5f. Hero meetup, Rack row triggers, motorcycle jump, Camaro decoy and footer showdown. No storefront layout changes. Local Chromium 320/390/768/1440 simulated animation clock checked row progression, rewind, Lookbook expansion and Motion. Node syntax passed. Verify Pages on merge.

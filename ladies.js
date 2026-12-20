@@ -23,7 +23,7 @@
     function pose(action,beat){
       g.clearRect(0,0,20,30);
       const low=action==='land', air=action==='jump', climb=action==='climb';
-      const stride=low?2:air?5:[5,1,-5,-1][beat];
+      const stride=action==='idle'||action==='aim'?2:low?2:air?5:[5,1,-5,-1][beat];
       const hip=low?20:16;
       for(const side of [-1,1]){
         const dx=side*stride, knee=9+Math.round(dx*.65)+(low?3:0);
@@ -52,154 +52,14 @@
       limb(skin,7,11,elbow,14);
       limb(skin,elbow,14,elbow+2,climb?6+beat:stride>0?17:10);
       box(shirt,6,10,4,3);
+      if(action==='aim'){
+        box(skin,11,11,7,2);box(ink,16,10,4,2);box(ink,16,12,2,2);
+      }
       g.restore();
     }
-    return {c,pose,poseKey:'',state:'foot',phase:null,until:0,start:0,policeContacts:new Map()};
+    return {c,pose};
   });
-
-  // Document coordinates stay attached during scrolling. Rebuild only on reflow.
   const cards=[...document.querySelectorAll('.design-card')];
-  let lanes=[], elapsed=6000, clock=0, last=0, frame=0, measuring=0, motionEnabled=true, routeWidth=0;
-  // Each vehicle/character pair has its own continuously generated route.
-  const tracks=Array.from({length:5},(_,index)=>({index,path:[],sweep:1,horizontals:0}));
-  // Route coordinates represent the actual viewport boundaries (0 and width).
-  // Project each sprite's own footprint onto that full span, not a card inset.
-  const edgeX=(x,left,right=left)=>left+clamp(x/Math.max(1,routeWidth))*Math.max(0,routeWidth-left-right);
-  const random=(min,max)=>min+Math.random()*(max-min);
-  const mix=(a,b,t)=>a+(b-a)*t;
-  const clamp=n=>Math.max(0,Math.min(1,n));
-  function measure(){
-    const oldWidth=routeWidth;
-    routeWidth=document.documentElement.clientWidth;
-    if(!routeWidth)return;
-    const lines=[];
-    const boundary=(el,edge,name)=>{
-      if(!el||!el.getClientRects().length)return;
-      const r=el.getBoundingClientRect();
-      if(r.width<=0||r.height<=0)return;
-      lines.push({y:Math.round(r[edge]+scrollY),name});
-    };
-    // The path follows only horizontal boundaries of real content. Card rows
-    // contribute their top/bottom borders, never an arbitrary internal point.
-    boundary($('.hero'),'bottom','hero');
-    boundary($('.marquee'),'bottom','marquee');
-    boundary($('.shop-head'),'top','rack');
-    cards.forEach((card,i)=>{
-      boundary(card,'top','card-'+(i+1)+'-top');
-      boundary(card,'bottom','card-'+(i+1)+'-bottom');
-    });
-    boundary($('#shop'),'bottom','rack-end');
-    boundary($('#lookbook'),'top','lookbook');
-    document.querySelectorAll('#lookbook-disclosure[open] .look-grid figure').forEach((figure,i)=>{
-      boundary(figure,'top','lookbook-'+(i+1)+'-top');
-      boundary(figure,'bottom','lookbook-'+(i+1)+'-bottom');
-    });
-    boundary($('body > footer'),'top','footer');
-    boundary($('body > footer'),'bottom','page-end');
-    // Multiple cards in a row share one lane; skip nearly coincident lines.
-    // Every horizontal leg spans the entire screen, every vertical leg is
-    // exactly on a screen edge. No diagonal or interior vertical shortcuts.
-    const nextLanes=lines.sort((a,b)=>a.y-b.y).filter((line,i,all)=>i===0||line.y-all[i-1].y>=36);
-    if(nextLanes.length<2)return;
-    const changed=oldWidth!==routeWidth||JSON.stringify(lanes)!==JSON.stringify(nextLanes);
-    lanes=nextLanes;
-    if(changed){
-      // Preserve the route's current progress on resize/rotation. Reattach
-      // existing nodes to the corresponding measured border at the new size.
-      for(const track of tracks){
-        if(!track.path.length){
-          // Split the opening chase across the top and bottom of the page.
-          // Seed only once; reflow must not restart the patrols.
-          const bottom=track.index===1||track.index===3;
-          const line=bottom?lanes[lanes.length-1]:lanes[track.index===4?1:0];
-          const fleet=window.bpnFleet||[];
-          const lag=fleet[track.index]?.lag||0;
-          const lead=track.index<2?200:0;
-          track.sweep=bottom?-1:1;
-          track.path.push({x:track.index===4?routeWidth:0,y:line.y,name:line.name,action:'run',time:elapsed+lag-lead});
-        }else{
-          for(const p of track.path){
-            const line=lanes.find(l=>l.name===p.name)||lanes.reduce((best,l)=>Math.abs(l.y-p.y)<Math.abs(best.y-p.y)?l:best);
-            p.x=p.x===0?0:routeWidth;p.y=line.y;p.name=line.name;
-          }
-        }
-      }
-    }
-    // The layer contributes to scrollHeight, so using scrollHeight here feeds
-    // its old height back into itself after content collapses. Use the actual
-    // in-flow footer instead, including fractional layout coordinates.
-    const footer=$('body > footer');
-    if(roam&&footer){
-      const height=Math.max(0,Math.ceil(footer.getBoundingClientRect().bottom+scrollY));
-      const value=height+'px';
-      if(roam.style.height!==value)roam.style.height=value;
-    }
-    paint();
-  }
-  // A ladder graph: rungs are actual content borders; rails are viewport
-  // edges. Decisions are made at nodes only. No fixed snake or diagonal turn.
-  function extend(track,until){
-    const path=track.path;
-    while(path[path.length-1].time<until){
-      const a=path[path.length-1], prev=path[path.length-2];
-      const i=lanes.findIndex(l=>l.name===a.name);
-      const arrivedHorizontal=prev&&a.x!==prev.x;
-      let cross=!prev;
-      if(prev){
-        // A small chance of doubling back across a border. On a rail, mostly
-        // cross the next rung, but sometimes continue past it or change level.
-        cross=arrivedHorizontal
-          ?track.horizontals<2&&Math.random()<.17
-          :Math.random()<.72;
-      }
-      // Police prefer the recent trail of one of the women, with independent
-      // decisions at real junctions. The third patrol alternates its target.
-      if(prev&&track.index>=2&&Math.random()<.78){
-        const k=track.index===4?Math.floor(a.time/18000)%2:track.index-2;
-        const target=cast[k],fleet=window.bpnFleet||[];
-        const phase=target.state==='ride'?fleet[k]?.lag:target.phase;
-        const delay=[1800,2400,3700][track.index-2];
-        const when=a.time-(fleet[track.index]?.lag||0)+(phase??fleet[k]?.lag??0)-delay;
-        const trail=sample(tracks[k],Math.max(0,when));
-        const goal=trail.b;
-        const options=[{cross:true,x:a.x===0?routeWidth:0,y:a.y}];
-        if(i>0)options.push({cross:false,sweep:-1,x:a.x,y:lanes[i-1].y});
-        if(i<lanes.length-1)options.push({cross:false,sweep:1,x:a.x,y:lanes[i+1].y});
-        const score=o=>Math.abs(o.x-goal.x)+Math.abs(o.y-goal.y)+
-          (prev&&o.x===prev.x&&o.y===prev.y?36:0)+random(0,24);
-        const best=options.map(o=>({...o,cost:score(o)})).sort((u,v)=>u.cost-v.cost)[0];
-        cross=best.cross;
-        if(!cross)track.sweep=best.sweep;
-      }
-      if(cross){
-        track.horizontals++;
-        const x=a.x===0?routeWidth:0;
-        path.push({x,y:a.y,name:a.name,action:'run',time:a.time+Math.max(200,Math.abs(x-a.x)/.34)});
-      }else{
-        track.horizontals=0;
-        if(i<=0)track.sweep=1;
-        else if(i>=lanes.length-1)track.sweep=-1;
-        else if(arrivedHorizontal&&track.index<2&&Math.random()<.19)track.sweep*=-1;
-        else if(arrivedHorizontal&&track.index>=2&&Math.random()<.08)track.sweep*=-1;
-        const next=lanes[i+track.sweep];
-        path.push({x:a.x,y:next.y,name:next.name,action:'climb',time:a.time+Math.max(200,Math.abs(next.y-a.y)/.26)});
-      }
-    }
-    // Keep enough history for vehicle delays and dismount offsets.
-    while(path.length>3&&path[1].time<elapsed-30000)path.shift();
-  }
-  function sample(track,cycle){
-    extend(track,cycle+1200);
-    const path=track.path;
-    const t=Math.max(path[0].time,cycle);
-    const j=path.findIndex((p,k)=>k>0&&p.time>=t);
-    const a=path[Math.max(0,j-1)],b=path[j<1?path.length-1:j];
-    const f=b.time>a.time?clamp((t-a.time)/(b.time-a.time)):0;
-    const dx=b.x-a.x,dy=b.y-a.y;
-    const action=dy!==0?'climb':'run';
-    const smooth=action==='climb'?f*f*(3-2*f):f;
-    return {a,b:{...b,action},f,t,back:false,dx,dy,x:mix(a.x,b.x,smooth),y:mix(a.y,b.y,smooth),dir:dx<0?-1:1,lift:0};
-  }
   function seatArt(veh,i){
     if(veh._seat)return veh._seat;
     const svg=veh.el.querySelector('svg');
@@ -232,191 +92,193 @@
     }
     svg.append(group);veh._seat=group;return group;
   }
-  // Obstacle clearance is measured against the police sprite's real footprint.
-  // Horizontal passes jump upward; on a vertical rail the runner vaults inward
-  // around the car and lands back on that same rail. Never affect a seated rider.
-  function policeVault(person,foot,footX,police){
-    if(person.state!=='foot'||!police||!Number.isFinite(police._px))return null;
-    let contact=person.policeContacts.get(police);
-    if(!contact){contact={hop:null,gap:null};person.policeContacts.set(police,contact);}
-    const vertical=Math.abs(foot.dy)>0;
-    const policeVertical=police._rot!==0;
-    const axis=vertical?'vertical':'horizontal';
-    const gap=vertical?foot.y-police._py:footX-police._px;
-    const crossGap=vertical?Math.abs(footX-police._px):Math.abs(foot.y-police._py);
-    const core=vertical?(policeVertical?police.w:police.h)/2+30:
-      (policeVertical?police.h:police.w)/2+20;
-    const radius=core+42;
-    const sameLane=crossGap<(vertical?35:28);
-    const prior=contact.gap;
-    const approaching=prior&&prior.axis===axis&&clock>prior.clock&&
-      (Math.abs(prior.gap)-Math.abs(gap))/(clock-prior.clock)>.055;
-    contact.gap={axis,gap,clock};
-    if(contact.hop&&(contact.hop.axis!==axis||!sameLane||Math.abs(gap)>=radius)){
-      contact.hop=null;
+  const [bike,car,police,block,spare]=window.bpnFleet;
+  spare.el.hidden=true;
+  const seats=[seatArt(bike,0),seatArt(car,1)];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const footer=$('body > footer');
+  const effects=document.createElement('canvas');
+  effects.style.cssText='position:absolute;left:0;height:72px;image-rendering:pixelated;pointer-events:none';
+  effects.height=72;
+  roam.append(effects);
+  let width,hero,stops=[],target=0,time=0,frame=0,last=0,enabled=false;
+  const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
+  const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
+  function measure(){
+    width=document.documentElement.clientWidth;
+    hero=bottom($('.hero'));
+    effects.width=width;
+    roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
+    // Grid siblings share one cue. A new lane starts only at a new rendered row.
+    const rows=[...new Set(cards.map(top))];
+    stops=rows.map((y,i)=>({y,name:['getaway','roadblock','decoy'][i]||'pursuit'}));
+    if(rows.length===2)stops.push({y:Math.max(...cards.map(bottom)),name:'decoy'});
+    const look=$('#lookbook-disclosure[open]');
+    if(look){
+      for(const y of new Set([...look.querySelectorAll('.look-grid figure')].map(top))){
+        if(y>stops.at(-1).y+86&&y<top(footer)-100)stops.push({y,name:'pursuit'});
+      }
     }
-    if(!contact.hop&&sameLane&&Math.abs(gap)<radius&&approaching){
-      contact.hop={axis};
-    }
-    if(!contact.hop)return null;
-    // Smooth rise before the overlap, full clearance until the far bumper
-    // passes, and smooth descent. Distance, rather than a timer, sets the arc.
-    const f=clamp((radius-Math.abs(gap))/(radius-core));
-    const lift=f*f*(3-2*f);
-    if(vertical)return {dx:(footX<routeWidth/2?1:-1)*58*lift,dy:0};
-    return {dx:0,dy:-58*lift};
+    stops.push({y:top(footer),name:'showdown'});
+    choose();
+    time=Math.min(time,target+1);
+    if(enabled)paint();
+  }
+  function choose(){
+    const end=bottom(footer)-innerHeight-scrollY<=3;
+    const line=scrollY+innerHeight*.74;
+    let next=1;
+    stops.forEach(({y,name},i)=>{
+      if(name==='showdown'?end||y<scrollY+innerHeight*.91:y<=line)next=i+2;
+    });
+    target=next;
+    roam.dataset.cue=target===1?'meet':stops[target-2].name;
+    schedule();
+  }
+  function vehicle(v,x,y,dir=1,vertical=false,tilt=0){
+    const angle=vertical?90:tilt;
+    v.el.hidden=false;
+    v.el.style.transform='translate('+Math.round(x-v.w/2)+'px,'+
+      Math.round(y-(vertical?v.h/2:v.h-3))+'px) rotate('+angle+'deg) scaleX('+(vertical?1:dir)+')';
+    v.el.dataset.axis=vertical?'vertical':'horizontal';
+  }
+  function actor(i,x,y,dir,action){
+    const {c,pose}=cast[i];
+    c.hidden=false;
+    c.style.transformOrigin='center';
+    c.dataset.action=action;
+    c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
+    pose(action,action==='run'?Math.floor(time*20)%4:0);
   }
   function paint(){
-    if(lanes.length<2||!routeWidth)return;
-    const fleet=window.bpnFleet||[];
-    fleet.forEach((veh,i)=>{
-      const track=tracks[i];
-      if(!track)return;
-      const cycle=elapsed+veh.lag;
-      const {a,b,f,back,dx:dxs,dy:dys}=sample(track,cycle);
-      const adx=Math.abs(dxs), ady=Math.abs(dys), tot=adx+ady;
-      const hShare=tot>0?adx/tot:1;
-      const dirx=dxs*(back?-1:1), diry=dys*(back?-1:1);
-      let x=a.x, y=a.y, rot=0, flip=1;
-      if(ady>0 && f>=hShare){
-        const lf=hShare<1?(f-hShare)/(1-hShare):1;
-        x=b.x; y=a.y+dys*lf;
-        rot=diry>0?90:270;
-      } else if(tot>0){
-        const lf=hShare>0?f/hShare:1;
-        x=a.x+dxs*lf; y=a.y;
-        if(dirx<0)flip=-1;
+    const ctx=effects.getContext('2d');
+    ctx.clearRect(0,0,width,72);
+    for(const v of [bike,car,police,block])v.el.hidden=true;
+    cast.forEach(a=>a.c.hidden=true);
+    seats.forEach(s=>s.setAttribute('visibility','hidden'));
+    const mid=width/2;
+    if(time<=1.32){
+      const p=clamp((time-1)/.32);
+      roam.dataset.scene=p?'boarding':'meet';
+      vehicle(bike,42,hero);
+      vehicle(car,width-46,hero);
+      if(p>0)vehicle(police,22,mix(hero-155,hero-52,ease(p*2)),1,true);
+      cast.forEach((a,i)=>{
+        const side=i?1:-1;
+        const meet=mid+side*22;
+        const parked=i?width-46:42;
+        const approach=ease(time);
+        const jump=clamp((p-.65)/.35);
+        const x=mix(mix(parked,meet,approach),parked,ease((p-.12)/.85));
+        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12?side:-side,
+          jump?'jump':time<1||p>.12?'run':'idle');
+      });
+      return;
+    }
+    seats.forEach(s=>s.setAttribute('visibility','visible'));
+    // Each integer time is a settled scene. Vehicles first leave along the
+    // previous border, descend the outer rail, then turn onto the new border.
+    const n=Math.ceil(time)-2;
+    const {y,name}=stops[n];
+    const prev=n?stops[n-1].y:hero;
+    const dir=n%2?1:-1;
+    const X=d=>dir===1?d:width-d;
+    const p=n?time-n-1:(time-1.32)/.68;
+    const gap=Math.min(110,(width-98)/2);
+    const offset=[gap,0,-gap];
+    roam.dataset.scene=name;
+    roam.dataset.row=String(n+1);
+    const finale=name==='showdown';
+    const phase=finale?Math.min(1,p/.56):p;
+    const lane=t=>ease((t-.46)/.54);
+    const barrier=mix(38,mid+gap,.58);
+    if(name==='roadblock'&&p<.74){
+      vehicle(block,X(mix(barrier,-block.w,ease((p-.55)/.19))),y,-dir);
+    }
+    [bike,car,police].forEach((v,i)=>{
+      const t=clamp((phase-i*.13)/.74);
+      const start=n?mid-offset[i]:[width-42,46,width-22][i];
+      const edge=v.w/2+2;
+      // The bike clears the barricade first. The Camaro brakes before it.
+      let dest=mid+offset[i];
+      if(name==='roadblock'&&i===1)dest-=Math.min(38,gap*.35)*Math.sin(Math.PI*lane(t));
+      if(t<.24){
+        if(!n&&i===2)vehicle(v,mix(22,width-edge,ease(t/.24)),hero-52,1);
+        else vehicle(v,X(mix(start,edge,ease(t/.24))),prev,-dir);
+      }else if(t<.46){
+        const rail=v.h/2+(i===0?16:2);
+        vehicle(v,X(rail),mix(prev+12,y-30,(t-.24)/.22),1,true);
+      }else{
+        let q=lane(t),lift=0,tilt=0;
+        if((name==='roadblock'||(name==='pursuit'&&n%2===0))&&i===0){
+          const jump=clamp((q-.14)/.86);
+          lift=64*Math.sin(Math.PI*jump);
+          tilt=-dir*22*Math.sin(2*Math.PI*jump);
+        }
+        if(name==='decoy'||(name==='pursuit'&&n%2)){
+          // The Camaro feints down the lane and reverses into formation.
+          if(i===1)dest+=gap*.8*Math.sin(Math.PI*q);
+          if(i===2)tilt=dir*180*Math.sin(Math.PI*q);
+        }
+        vehicle(v,X(mix(edge,dest,q)),y-lift,dir,false,tilt);
       }
-      // Horizontal sprites meet the edge nose-first; vertical sprites hug
-      // that same edge with their rotated footprint. Keep all pixels on-screen.
-      const half=rot===0?veh.w/2:veh.h/2;
-      const riderExtra=rot!==0&&veh===fleet[0]&&cast[0].state==='ride'?15:0;
-      x=edgeX(x,half+(rot===270?riderExtra:0),half+(rot===90?riderExtra:0));
-      veh._px=x; veh._py=y; veh._rot=rot; veh._flip=flip; veh._cycle=cycle;
-      veh.el.dataset.surface=b.name;
-      veh.el.dataset.axis=ady>0?'vertical':'horizontal';
-      const ty=rot===0?y-veh.h+3:y-veh.h/2;
-      veh.el.style.opacity='1';
-      veh.el.style.transform='translate('+Math.round(x-veh.w/2)+'px,'+Math.round(ty)+'px) rotate('+rot+'deg) scaleX('+flip+')';
     });
-    cast.forEach((person,i)=>{
-      const {c,pose}=person;
-      // Only the first two fleet entries are boarding targets.
-      const veh=fleet[i];
-      const hasVehicle=veh&&Number.isFinite(veh._px)&&veh.el.querySelector('svg');
-      if(person.phase===null){
-        person.phase=hasVehicle?veh.lag+(i===0?220:420):i*1150;
-        person.until=clock+random(3000,7000);
+    if(finale&&p>.56){
+      const exit=ease((p-.56)/.15);
+      effects.style.top=(y-72)+'px';
+      seats.forEach((s,i)=>{
+        s.setAttribute('visibility','hidden');
+        const x=X(mid+offset[i]-exit*22);
+        actor(i,x,y-16*Math.sin(Math.PI*exit),-dir,exit<1?'jump':p<.96?'aim':'idle');
+        cast[i].c.style.transformOrigin='center bottom';
+        cast[i].c.style.transform+=' scale(.78)';
+      });
+      // Two short, silent exchanges at the footer, then hold the final pose.
+      if(p>.72&&p<.74){
+        const shot=(p-.72)/.11;
+        const q=shot%1;
+        const x=X(mix(mid-42,mid-gap,shot<1?q:1-q));
+        ctx.fillStyle='#ffb323';ctx.fillRect(x-8,41,16,3);
+        ctx.fillStyle='#fff2b1';ctx.fillRect(x-3,38,6,9);
       }
-      const track=tracks[i];
-      const foot=sample(track,elapsed+person.phase);
-      const footX=edgeX(foot.x,20);
-      let x=footX,y=foot.y-foot.lift,dir=foot.dir,act=foot.b.action,clip=0;
-      const seat=hasVehicle?seatArt(veh,i):null;
-      // Check every identical police car separately. If two overlap, use the
-      // strongest clearance rather than adding jumps into an oversized leap.
-      if(person.state!=='foot')person.policeContacts.clear();
-      let vault=null;
-      for(const police of fleet.slice(2)){
-        const v=policeVault(person,foot,footX,police);
-        if(v&&(!vault||Math.hypot(v.dx,v.dy)>Math.hypot(vault.dx,vault.dy)))vault=v;
-      }
-      if(hasVehicle){
-        const seatX=veh._px+veh._flip*(i===0?-2:7);
-        const seatY=veh._py+(i===0?6:34);
-        const roofY=veh._py-22;
-        const horizontal=veh._rot===0&&Math.abs(foot.dy)<2&&Math.abs(foot.dx)>2;
-        const near=Math.abs(footX-veh._px)<112&&Math.abs(foot.y-veh._py)<18;
-        if(person.state==='foot'&&!vault&&clock>=person.until&&horizontal&&near){
-          person.state='enter';person.start=clock;
-        }
-        if(person.state==='enter'){
-          const f=clamp((clock-person.start)/620);
-          x=mix(footX,seatX,f);y=mix(foot.y-foot.lift,seatY,f)-176*f*(1-f);
-          dir=veh._flip;act=f<.10?'land':'jump';
-          if(i===1&&f>.5)clip=Math.max(0,Math.min(60,y-roofY));
-          if(f===1){
-            person.state='ride';person.until=clock+random(2500,6000);
-          }
-        }else if(person.state==='ride'){
-          if(clock>=person.until&&veh._rot===0&&Math.abs(sample(track,veh._cycle).dy)<2){
-            // Rejoin the same route at the vehicle's present position, not the
-            // abandoned pre-ride location. Exit slightly ahead or behind.
-            person.phase=veh._cycle-elapsed+(Math.random()<.5?-180:220);
-            person.state='exit';person.start=clock;
-          }
-        }
-        if(person.state==='exit'){
-          const f=clamp((clock-person.start)/650);
-          const target=sample(track,elapsed+person.phase);
-          x=mix(seatX,edgeX(target.x,20),f);y=mix(seatY,target.y-target.lift,f)-176*f*(1-f);
-          dir=target.dir;act=f>.86?'land':'jump';
-          if(i===1&&f<.5)clip=Math.max(0,Math.min(60,y-roofY));
-          if(f===1){person.state='foot';person.until=clock+random(3500,9000);}
-        }
-        seat.setAttribute('visibility',person.state==='ride'?'visible':'hidden');
-      }else if(person.state!=='foot'){
-        person.state='foot';person.until=clock+random(3000,7000);
-      }
-      const vaulting=person.state==='foot'&&vault;
-      if(vaulting){x+=vault.dx;y+=vault.dy;act='jump';}
-      c.style.visibility=person.state==='ride'?'hidden':'visible';
-      c.style.opacity='1';
-      c.style.clipPath=clip?'inset(0 0 '+Math.round(clip)+'px 0)':'none';
-      c.style.zIndex=vaulting||person.state==='enter'||person.state==='exit'?'9991':'10';
-      c.dataset.obstacle=vaulting?'police':'none';
-      x=Math.max(20,Math.min(routeWidth-20,x));
-      c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
-      c.dataset.surface=foot.b.name;
-      c.dataset.axis=Math.abs(foot.dy)>0?'vertical':'horizontal';
-      c.dataset.action=person.state==='foot'?act:person.state;
-      const beat=Math.floor(clock/85)%4,key=act+':'+beat;
-      if(person.poseKey!==key){pose(act,beat);person.poseKey=key;}
-    });
+    }
   }
   function tick(now){
     frame=0;
-    if(!motionEnabled||document.hidden)return;
-    if(!last)last=now;
-    if(now-last>=30&&lanes.length>1){
-      // One shared simulation clock keeps runners, vehicles, pursuit and hops synchronized.
-      const dt=Math.min(80,now-last)*0.70;
-      clock+=dt;
-      elapsed+=dt;
-      last=now;
-      paint();
-    }
-    frame=requestAnimationFrame(tick);
+    const seconds=Math.min(.065,(now-(last||now))/1000);
+    last=now;
+    const delta=target-time;
+    let speed=.42;
+    if(target===2)speed=.26;
+    if(target===stops.length+1)speed=.30;
+    const step=seconds*Math.max(speed,(Math.abs(delta)-.9)*3);
+    time+=Math.sign(delta)*Math.min(step,Math.abs(delta));
+    paint();
+    if(time!==target)schedule();
+    else last=0;
   }
-  function syncAnimation(){
-    if(frame)cancelAnimationFrame(frame);
-    frame=0;
-    last=0;
-    if(motionEnabled&&!document.hidden)frame=requestAnimationFrame(tick);
+  function schedule(){
+    if(enabled&&!document.hidden&&!frame)frame=requestAnimationFrame(tick);
   }
   function motion(on){
-    const wasOn=motionEnabled;
-    motionEnabled=on;
+    enabled=on;
     document.body.classList.toggle('still',!on);
     button.setAttribute('aria-pressed',String(on));
-    if(on&&!wasOn)document.dispatchEvent(new Event('restartFleet'));
-    syncAnimation();
+    if(frame)cancelAnimationFrame(frame);
+    frame=last=0;
+    if(on){paint();schedule();}
   }
-  const remeasure=()=>{ if(!measuring) measuring=requestAnimationFrame(()=>{measuring=0;measure()}); };
-  window.addEventListener('resize',remeasure);
-  window.addEventListener('orientationchange',()=>setTimeout(remeasure,60));
-  if(window.visualViewport) visualViewport.addEventListener('resize',remeasure);
-  window.addEventListener('load',()=>{ remeasure(); setTimeout(remeasure,1000); });
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>remeasure());
-  const observer=new ResizeObserver(()=>{
-    if(!measuring)measuring=requestAnimationFrame(()=>{measuring=0;measure()});
-  });
-  [document.body,$('.hero'),$('.marquee'),$('.shop-head'),$('#shop'),$('#lookbook'),$('body > footer'),...cards].filter(Boolean).forEach(e=>observer.observe(e));
-  const lookbook=$('#lookbook-disclosure');
-  if(lookbook)lookbook.addEventListener('toggle',remeasure);
-  document.addEventListener('visibilitychange',syncAnimation);
+  window.addEventListener('scroll',choose,{passive:true});
+  window.addEventListener('resize',measure);
+  window.addEventListener('load',measure);
+  document.addEventListener('visibilitychange',()=>{last=0;schedule()});
+  const observer=new ResizeObserver(measure);
+  [document.body,$('.hero'),$('#shop'),$('#lookbook'),footer,...cards].forEach(e=>observer.observe(e));
+  reduced.addEventListener('change',()=>motion(!reduced.matches));
+  button.addEventListener('click',()=>motion(!enabled));
   measure();
-  // Pixel motion is on by default; the nav button can turn it off.
-  motion(true);
-  button.addEventListener('click',()=>motion(!motionEnabled));
+  motion(!reduced.matches);
 })();
