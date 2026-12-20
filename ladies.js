@@ -136,7 +136,8 @@
     // Chapter 2: they move from the edge to a fixed reunion point at the footer.
     const center=width/2,spread=Math.min(24,width*.075);
     ax=mix(ax,center-spread,meet);bx=mix(bx,center+spread,meet);
-    ay=mix(ay,footerTop-3,meet);by=mix(by,footerTop-3,meet);
+    // Stay within the visible stage until the actual footer comes into view.
+    ay=mix(ay,base,meet);by=base;
     const beat=Math.floor(beatClock/85)%4;
     const action=end||!moving?'idle':(turn>.95&&!finale?'climb':'run');
     person(cast[0],Math.max(20,Math.min(width-20,ax)),ay,end?1:finale?-1:1,action,action==='idle'?0:beat);
