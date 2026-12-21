@@ -184,10 +184,11 @@
   }
   function onPane(a,r,d){
     let [x,y,angle,,u,len]=r.at(d);
+    if(stops[a.row].divider)return [x,y,angle];
     // Keep the roadblock hop and decoy on horizontal sections of the circuit.
     if(len>80&&Math.abs(Math.sin(angle))<.001){
-      if(a.row===2&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
-      if(a.row===Math.min(3,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
+      if(a.row===4&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
+      if(a.row===Math.min(5,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
     }
     return [x,y,angle];
   }
@@ -218,13 +219,13 @@
       if(!rows.has(y))rows.set(y,[]);
       rows.get(y).push(paneRoute(card,i));
     });
-    const next=[{y:hero},...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
+    const next=[{y:hero},...dividers.map((divider,i)=>({y:divider.y,divider:i+1,route:dividerRoute(divider,width)})),...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
     const signature=JSON.stringify([next,dividers]);
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
     if(catchUp)catchUp={row:target,elapsed:0,plans:null};
     const oldEnd=lastRow();
-    const previous=drivers.slice(0,2).map(a=>stops[a.row]?.panes&&routeFor(a.row,a.i));
+    const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route);
     stops=next;
     drivers.slice(0,2).forEach((a,i)=>{
       if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
@@ -232,7 +233,7 @@
       if(a.link){
         const dest=a.link.dest===oldEnd?lastRow():Math.min(lastRow(),a.link.dest);
         connect(a,dest,a.link.down);
-      }else if(previous[i]&&stops[a.row].panes){
+      }else if(previous[i]&&stops[a.row].route){
         a.d*=routeFor(a.row,i).length/previous[i].length;
       }
     });
@@ -241,14 +242,15 @@
   let catchUp=null;
   let anchorY=scrollY,anchorTime=performance.now(),fastUntil=0;
   function choose(event){
-    const line=scrollY+innerHeight*.75;
+    const line=scrollY+innerHeight*.5;
     // Leave the banner while it is still visible. Return only near the top.
     let next=scrollY>(target===0?28:6)?1:0;
     for(let i=1;i<lastRow();i++){
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
-    if(catchUp && catchUp.row!==target)catchUp={row:target,elapsed:0,plans:null};
+    if(catchUp && target<=2)catchUp=null;
+    else if(catchUp && catchUp.row!==target)catchUp={row:target,elapsed:0,plans:null};
     if(event?.type==='scroll'){
       const now=performance.now();
       // Net displacement filters out small wheel ticks and trackpad jitter.
@@ -259,47 +261,47 @@
         anchorY=scrollY;anchorTime=now;
       }
       const lagging=drivers.slice(0,2).some(a=>a.row!==target||(a.link&&a.link.dest!==target));
-      if(now<fastUntil&&!catchUp&&lagging){
+      if(now<fastUntil&&!catchUp&&lagging&&target>2&&drivers.slice(0,2).every(a=>a.row>2)){
         catchUp={row:target,elapsed:0,plans:null};
       }
     }
-    roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':'row-'+target;
+    roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':stops[target].divider?'divider-'+stops[target].divider:'row-'+(target-2);
     schedule();
   }
-  // Both pursuit pairs traverse the two horizontal dividers in opposite
-  // directions, rather than skipping straight down from hero to Rack.
-  const dividerOffset=17; // shared centreline for the 34px car sprites
-  function dividerWaypoints(side,roads,pageWidth){
-    const rail=side===0?19:pageWidth-19;
-    const opposite=side===0?pageWidth-19:19;
-    const [ticker,rack]=roads;
-    const ty=ticker.y-dividerOffset,ry=rack.y-dividerOffset;
-    const near=side===0?rack.left:rack.right;
-    const far=side===0?rack.right:rack.left;
-    return [[rail,ty],[opposite,ty],[opposite,ry],[far,ry],[near,ry]];
+  // Each divider is a full scroll-selected route with two directional legs.
+  // Idle movement continues along the line; an adjacent row can be reached
+  // only by driving through the corresponding endpoint gate.
+  const dividerOffset=17;
+  function dividerRoute(road,pageWidth){
+    const left=Math.max(19,road.left),right=Math.min(pageWidth-19,road.right);
+    const span=Math.max(1,right-left),y=road.y-dividerOffset;
+    return {left,right,y,length:span*2,far:span,at(distance){
+      const d=((distance%(2*span))+2*span)%(2*span);
+      return d<span?[left+d,y,0,-1,d/span,span]:
+        [right-(d-span),y,Math.PI,-1,(d-span)/span,span];
+    }};
   }
   function connect(a,dest,down){
-    const route=stops[dest].panes&&routeFor(dest,a.i);
+    const route=stops[dest].route;
     const d=route?gateFor(dest,a.i,down):0;
     const [x,y]=route?onPane(a,route,d):dock(a.i,dest);
-    // Cross a gutter only between panels. All long vertical legs hug a rail.
     const gap=down?stops[dest].y-38:stops[a.row].y-38;
     const points=[];
-    if(a.row===0&&down&&dest===1){
-      const road=dividerWaypoints(a.i%2,dividers,width);
-      points.push([road[0][0],a.y],...road,[road.at(-1)[0],gap],[x,gap],[x,y]);
-      a.link={dest,d,down,points};
-      return;
-    }else if(dest===0&&a.row===1){
-      const road=dividerWaypoints(a.i%2,dividers,width).reverse();
-      points.push([a.x,gap],[road[0][0],gap],...road,[road.at(-1)[0],y],[x,y]);
-      a.link={dest,d,down,points};
-      return;
-    }else if(Math.abs(x-a.x)>1){
-      points.push([a.x,gap]);
+    const fromDivider=Boolean(stops[a.row].divider),toDivider=Boolean(stops[dest].divider);
+    if(a.row===0||fromDivider||toDivider||dest===0){
+      // Successive gates alternate sides; the outside border joins the
+      // two horizontal surfaces without jumping across the content.
+      const side=fromDivider?a.x<width/2:toDivider?x<width/2:dest===0?x<width/2:a.x<width/2;
+      const rail=side?19:width-19;
+      if(stops[a.row].panes)points.push([a.x,gap],[rail,gap]);
+      else points.push([rail,a.y]);
+      if(stops[dest].panes)points.push([rail,gap],[x,gap]);
+      else points.push([rail,y]);
+      points.push([x,y]);
+    }else{
+      if(Math.abs(x-a.x)>1)points.push([a.x,gap],[x,gap]);
+      points.push([x,y]);
     }
-    if(Math.abs(x-a.x)>1&&dest!==0)points.push([x,gap]);
-    points.push([x,y]);
     a.link={dest,d,down,points};
   }
   function advance(a,dt,preview=false){
@@ -309,7 +311,7 @@
       const diff=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));
       a.angle+=Math.max(-dt*8.4,Math.min(dt*8.4,diff));
     };
-    if(!a.link&&!stops[a.row].panes){
+    if(!a.link&&!stops[a.row].route){
       [a.x,a.y]=dock(a.i,a.row);
       if(a.row===target||(!preview&&(intro<1.32||ending>0))){
         turn(a.row===0?(a.i===0?Math.PI:0):a.i<2?Math.PI:0);
@@ -429,7 +431,7 @@
       steps++;
     }
     // Leave enough trail on the new pane for the entire police car.
-    if(steps&&stops[target].panes)steps+=Math.ceil(180/(quantum*a.speed));
+    if(steps&&stops[target].route)steps+=Math.ceil(180/(quantum*a.speed));
     return {steps,done:0};
   }
   function movePair(i,dt){
