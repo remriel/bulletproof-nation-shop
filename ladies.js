@@ -487,7 +487,7 @@
     c.hidden=false;
     c.style.transformOrigin='center';
     c.dataset.action=action;
-    c.style.transform='translate('+Math.round(x-20)+'px,'+Math.round(y-60)+'px) scaleX('+dir+')';
+    c.style.transform='translate('+Math.round(x-14)+'px,'+Math.round(y-42)+'px) scaleX('+dir+')';
     pose(action,action==='run'?Math.floor(travel*11)%4:0);
   }
   // Reflect at the ends of each rail using elapsed time alone.

@@ -220,7 +220,7 @@ body.still #bpn-roam{display:none}
 .bpn-fb{animation:bpnflash .56s steps(1,end) infinite reverse}
 
 @media(max-width:759px){.hero h1{font-size:clamp(62.4px,16.9vw,98.8px)}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style>
-<link rel="stylesheet" href="rack.css">
+<link rel="stylesheet" href="rack.css?v=1">
 <style>
 /* Header uses the same crisp bitmap alphabet and black / bone / red palette as the tickers. */
 nav.pixel-nav{background:#0c0b0b;color:#ede6da;border-bottom:3px solid #ede6da;gap:14px;isolation:isolate}
@@ -724,6 +724,8 @@ renderGrid(); renderCart();
   }
   var layerEl=document.getElementById("bpn-roam");
   function make(rows,w=84,h=34){
+    // Uniformly scale the entire pixel fleet, including its rider artwork.
+    w*=.7;h*=.7;
     const el=document.createElement("div");
     el.className="bpn-spr";
     el.innerHTML=svg(rows,w,h);
@@ -742,6 +744,6 @@ renderGrid(); renderCart();
 <script>
 document.querySelectorAll(".rackvid").forEach(function(v){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
 </script>
-<script src="ladies.js?v=39"></script>
+<script src="ladies.js?v=40"></script>
 <style>/* Live overrides (Gev, Dec 19): hero title +30% mobile, hero buttons +15% desktop. This block sits last so it wins the cascade. */.hero h1.hero-wordmark{display:none}@media(max-width:759px){.hero h1.hero-wordmark{font-size:clamp(36.4px,15.6vw,111.8px)}.hero{min-height:clamp(300px,40svh,520px)}.hero .campaign-video{background:#000;transform:none;animation:none;object-position:center}}@media(min-width:760px){.hero-ctas .btn{font-size:17.25px;padding:0 27.6px;min-height:59.8px}}</style></body>
 </html>
