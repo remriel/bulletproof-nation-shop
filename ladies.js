@@ -184,7 +184,7 @@
   }
   function onPane(a,r,d){
     let [x,y,angle,,u,len]=r.at(d);
-    if(stops[a.row].divider)return [x,y,angle];
+    if(r.divider)return [x,y,angle];
     // Keep the roadblock hop and decoy on horizontal sections of the circuit.
     if(len>80&&Math.abs(Math.sin(angle))<.001){
       if(a.row===4&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
@@ -240,30 +240,22 @@
     choose();
   }
   let catchUp=null;
-  let anchorY=scrollY,anchorTime=performance.now(),fastUntil=0;
+  // A scroll-selected stage must catch up even after a small scroll.
+  // Only stage changes trigger a bounded transfer; idle laps keep normal speed.
+  const syncTime=.9;
   function choose(event){
-    const line=scrollY+innerHeight*.5;
-    // Leave the banner while it is still visible. Return only near the top.
+    const line=scrollY+innerHeight*.65;
+    const previous=target;
     let next=scrollY>(target===0?28:6)?1:0;
     if(next!==0)for(let i=1;i<lastRow();i++){
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
-    if(catchUp && target<=2)catchUp=null;
-    else if(catchUp && catchUp.row!==target)catchUp={row:target,elapsed:0,plans:null};
-    if(event?.type==='scroll'){
-      const now=performance.now();
-      // Net displacement filters out small wheel ticks and trackpad jitter.
-      if(Math.abs(scrollY-anchorY)>Math.max(180,innerHeight*.28)){
-        if(now-anchorTime<180||Math.abs(scrollY-anchorY)>innerHeight*.65)fastUntil=now+180;
-        anchorY=scrollY;anchorTime=now;
-      }else if(now-anchorTime>160){
-        anchorY=scrollY;anchorTime=now;
-      }
-      const lagging=drivers.slice(0,2).some(a=>a.row!==target||(a.link&&a.link.dest!==target));
-      if(now<fastUntil&&!catchUp&&lagging&&target>2&&drivers.slice(0,2).every(a=>a.row>2)){
-        catchUp={row:target,elapsed:0,plans:null};
-      }
+    const lagging=drivers.slice(0,2).some(a=>a.row!==target||a.link);
+    if(lagging&&(target!==previous||(!catchUp&&event?.type==='scroll'))){
+      catchUp={row:target,elapsed:0,plans:null};
+    }else if(!lagging&&catchUp&&catchUp.row!==target){
+      catchUp=null;
     }
     roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':stops[target].divider?'divider-'+stops[target].divider:'row-'+(target-2);
     schedule();
@@ -275,7 +267,7 @@
   function dividerRoute(road,pageWidth){
     const left=Math.max(19,road.left),right=Math.min(pageWidth-19,road.right);
     const span=Math.max(1,right-left),y=road.y-dividerOffset;
-    return {left,right,y,length:span*2,far:span,at(distance){
+    return {divider:true,left,right,y,length:span*2,far:span,at(distance){
       const d=((distance%(2*span))+2*span)%(2*span);
       return d<span?[left+d,y,0,-1,d/span,span]:
         [right-(d-span),y,Math.PI,-1,(d-span)/span,span];
@@ -438,7 +430,7 @@
     const leader=drivers[i],cop=drivers[i+2];
     const path=catchUp?.plans?.[i];
     if(path?.steps && path.done<path.steps){
-      const progress=clamp(catchUp.elapsed/.72);
+      const progress=clamp(catchUp.elapsed/syncTime);
       const end=Math.round(path.steps*(1-(1-progress)**2));
       while(path.done<end){
         advance(leader,quantum);
@@ -487,7 +479,7 @@
     }
     movePair(0,dt);
     movePair(1,dt);
-    if(catchUp&&catchUp.elapsed>=.72&&target!==0)catchUp=null;
+    if(catchUp&&catchUp.elapsed>=syncTime)catchUp=null;
     if(home&&target===0&&intro===1)catchUp=null;
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
