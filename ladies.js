@@ -172,23 +172,18 @@
     return (entering===left)?0:r.far;
   }
   function onPane(a,r,d){
-    let [x,y,angle,,u,len]=r.at(d);
-    if(r.divider)return [x,y,angle];
-    // Keep the roadblock hop and decoy on horizontal sections of the circuit.
-    if(len>80&&Math.abs(Math.sin(angle))<.001){
-      if(a.row===3&&a.i===0)angle+=.12*Math.sin(2*Math.PI*u);
-      if(a.row===Math.min(4,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
-    }
+    // Keep the wheel path on the border throughout the chase.
+    const [x,y,angle]=r.at(d);
     return [x,y,angle];
   }
   const lastRow=()=>stops.length-1;
   function dock(i,row){
     if(row===0){
       const x=[Math.max(25,Math.min(42,width-293)),width-43,Math.min(152,width/2-52),Math.max(width-164,width/2+38)][i];
-      return [x,hero-fleet[i].h/2];
+      return [x,hero-17];
     }
     const gap=Math.min(108,(width-88)/3);
-    return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
+    return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-17+2];
   }
   let dividers=[];
   const roadLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -474,7 +469,8 @@
     const horizontal=Math.cos(a.angle);
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     const edge=edgePose(a.x,a.heading??a.angle,v.h,width);
-    const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,dividers.map((r,i)=>i?{...r,left:0,right:width}:r));
+    const roads=[{left:0,right:width,y:hero},...dividers.map((r,i)=>i?{...r,left:0,right:width}:r),{left:0,right:width,y:stops[lastRow()].y+2}];
+    const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,roads);
     const pane=paneSurfacePose(a.x,a.y,a.heading??a.angle,v.h);
     const {x,y,angle,up}=edge||surface||pane||a;
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
