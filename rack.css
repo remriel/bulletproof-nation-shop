@@ -23,7 +23,7 @@ nav.top,.hero-copy{padding-inline:max(5vw,(100vw - 1240px)/2)}
 .design-copy h3{font-size:clamp(32px,2.9vw,44px);line-height:1}
 .design-copy p{color:#8b1220;font-weight:bold;font-size:14px}
 :focus-visible{outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 8px #114ac6!important}
-.runner{position:absolute;top:0;left:0;z-index:10;pointer-events:none;image-rendering:pixelated;width:40px;height:60px;filter:drop-shadow(1px 1px 0 #140b0b) drop-shadow(-1px -1px 0 #fff7)}
+.runner{position:absolute;top:0;left:0;z-index:10;pointer-events:none;image-rendering:pixelated;width:28px;height:42px;filter:drop-shadow(1px 1px 0 #140b0b) drop-shadow(-1px -1px 0 #fff7)}
 .still #bpn-roam,.still .runner{display:none}
 .still .marquee-track{animation-play-state:paused}
 @media(max-width:759px){
