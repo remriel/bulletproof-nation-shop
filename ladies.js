@@ -283,6 +283,7 @@
   function advance(a,dt,preview=false){
     let budget=a.speed*dt;
     const turn=(angle)=>{
+      a.heading=angle;
       const diff=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));
       a.angle+=Math.max(-dt*8.4,Math.min(dt*8.4,diff));
     };
@@ -340,6 +341,7 @@
       const fraction=Math.min(1,leader.speed*dt*(catchUp ? 12 : 1)/Math.max(.001,Math.hypot(dx,dy)));
       cop.x+=dx*fraction;cop.y+=dy*fraction;
       cop.angle=leader.i===0?Math.PI:0;
+      cop.heading=cop.angle;
       cop.v.el.dataset.pane='0';
       trail[0]={x:cop.x,y:cop.y,angle:cop.angle,s:0,pane:'0'};
       trail[1]={...sample,s:gap};
@@ -357,15 +359,29 @@
     cop.y=mix(a.y,b.y,t);
     const delta=b.angle-a.angle;
     cop.angle=a.angle+t*Math.atan2(Math.sin(delta),Math.cos(delta));
+    // Use the recorded path tangent, not the smoothed visual angle, to
+    // detect vertical border travel for the trailing cruiser as well.
+    cop.heading=Math.atan2(b.y-a.y,b.x-a.x);
     cop.v.el.dataset.pane=a.pane;
   }
+  // On the outer page rails, the screen edge is the road surface.
+  // Rotate the sprite to the direction of travel, mirror its wheel side
+  // outward, then anchor its wheel baseline to x=0 or x=viewport width.
+  function edgePose(x,heading,h,pageWidth){
+    if(Math.abs(Math.cos(heading))>1e-4)return null;
+    const left=x<=20,right=x>=pageWidth-20;
+    if(!left&&!right)return null;
+    const dir=Math.sin(heading)>=0?1:-1;
+    return {x:left?h/2:pageWidth-h/2,angle:dir*Math.PI/2,up:left?dir:-dir};
+  }
   function drawDriver(a){
-    const {v,x,y,angle}=a;
-    // Keep the nose aligned with travel and the wheels below the roof.
-    // Hold the previous orientation on vertical rails to avoid flicker.
-    const horizontal=Math.cos(angle);
+    const {v,y}=a;
+    // Retain the existing upright behavior off the outside rails.
+    const horizontal=Math.cos(a.angle);
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
-    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+a.up+')';
+    const edge=edgePose(a.x,a.heading??a.angle,v.h,width);
+    const {x,angle,up}=edge||a;
+    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
     v.el.dataset.pane=paneNumber(a);
   }
