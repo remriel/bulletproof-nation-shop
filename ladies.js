@@ -137,20 +137,8 @@
       if(i===0)add(p.x,p.y+p.h/2);
       else add(p.x,edge(p,!low));
     }
-    // Chamfer corners while leaving the two straight transfer gates intact.
-    const nodes=[points[0]];
-    let farNode=0;
-    for(let i=1;i<points.length-1;i++){
-      const p=points[i], prev=points[i-1], next=points[i+1];
-      if(i===farIndex){farNode=nodes.length;nodes.push(p);continue;}
-      const a=Math.hypot(p[0]-prev[0],p[1]-prev[1]);
-      const b=Math.hypot(next[0]-p[0],next[1]-p[1]);
-      if(a<.001||b<.001){nodes.push(p);continue;}
-      const cut=Math.min(18,a*.35,b*.35);
-      nodes.push([p[0]+(prev[0]-p[0])*cut/a,p[1]+(prev[1]-p[1])*cut/a],
-                 [p[0]+(next[0]-p[0])*cut/b,p[1]+(next[1]-p[1])*cut/b]);
-    }
-    nodes.push(points.at(-1));
+    // The borders are right-angle surfaces, not diagonal shortcuts.
+    const nodes=points,farNode=farIndex;
     const segments=[];
     let length=0,far=0;
     for(let i=1;i<nodes.length;i++){
@@ -391,7 +379,11 @@
         a.x+=budget*dx/len;a.y+=budget*dy/len;
         return;
       }
-      budget-=len;a.x=x;a.y=y;link.points.shift();
+      if(len>.001){
+        turn(Math.atan2(dy,dx));
+        a.x=x;a.y=y;link.points.shift();
+        if(link.points.length)return;
+      }else link.points.shift();
     }
     a.row=link.dest;a.d=link.d;a.link=null;
   }
@@ -455,6 +447,27 @@
     const right=Math.cos(heading)>=0;
     return {x,y:road.y-h/2,angle:right?0:Math.PI,up:right?1:-1};
   }
+  function paneSurfacePose(x,y,heading,h){
+    const horizontal=Math.abs(Math.sin(heading))<1e-4;
+    const vertical=Math.abs(Math.cos(heading))<1e-4;
+    for(const stop of stops){
+      if(!stop.panes)continue;
+      for(const p of stop.panes){
+        if(horizontal&&(Math.abs(y-p.y)<.6||Math.abs(y-p.y-p.h)<.6)){
+          const right=Math.cos(heading)>=0;
+          return {x,y:y-h/2,angle:right?0:Math.PI,up:right?1:-1};
+        }
+        if(vertical&&y>=p.y-.6&&y<=p.y+p.h+.6){
+          const left=Math.abs(x-p.x)<.6,right=Math.abs(x-p.x-p.w)<.6;
+          if(left||right){
+            const dir=Math.sin(heading)>=0?1:-1;
+            return {x:x+(left?h/2:-h/2),y,angle:dir*Math.PI/2,up:left?dir:-dir};
+          }
+        }
+      }
+    }
+    return null;
+  }
   function drawDriver(a){
     const {v}=a;
     // Retain the existing upright behavior off the outside rails.
@@ -462,7 +475,8 @@
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     const edge=edgePose(a.x,a.heading??a.angle,v.h,width);
     const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,dividers.map((r,i)=>i?{...r,left:0,right:width}:r));
-    const {x,y,angle,up}=edge||surface||a;
+    const pane=paneSurfacePose(a.x,a.y,a.heading??a.angle,v.h);
+    const {x,y,angle,up}=edge||surface||pane||a;
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
     v.el.dataset.pane=paneNumber(a);
