@@ -186,36 +186,6 @@
     return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-17+2];
   }
   let dividers=[];
-  const roadLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  roadLayer.setAttribute('aria-hidden','true');
-  roadLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:-1';
-  roam.prepend(roadLayer);
-  function drawRoadBridges(){
-    roadLayer.setAttribute('width',String(width));
-    roadLayer.setAttribute('height',String(parseInt(roam.style.height,10)||0));
-    roadLayer.replaceChildren();
-    const line=(x1,x2,y)=>{
-      if(Math.abs(x2-x1)<1)return;
-      const el=document.createElementNS('http://www.w3.org/2000/svg','line');
-      for(const [k,v] of Object.entries({x1,x2,y1:y,y2:y,stroke:'currentColor','stroke-width':2}))el.setAttribute(k,String(v));
-      el.style.color='#171513';
-      roadLayer.append(el);
-    };
-    // Extend the existing inset Rack rule into the outside page rails.
-    const rack=dividers[1];
-    line(0,rack.left,rack.y);line(rack.right,width,rack.y);
-    // Only fill the otherwise empty gaps between card edges and page rails.
-    for(const stop of stops){
-      if(!stop.panes)continue;
-      const p=stop.panes.slice().sort((a,b)=>a.x-b.x),first=p[0],last=p.at(-1);
-      for(const y of [first.y,first.y+first.h])line(0,first.x,y);
-      for(const y of [last.y,last.y+last.h])line(last.x+last.w,width,y);
-      for(let i=1;i<p.length;i++){
-        line(p[i-1].x+p[i-1].w,p[i].x,p[i].y);
-        line(p[i-1].x+p[i-1].w,p[i].x,p[i].y+p[i].h);
-      }
-    }
-  }
   function measure(){
     width=document.documentElement.clientWidth;
     hero=top($('.identity-pixel-ticker'));
@@ -241,7 +211,6 @@
     const oldEnd=lastRow();
     const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route&&routeFor(a.row,a.i));
     stops=next;
-    drawRoadBridges();
     drivers.slice(0,2).forEach((a,i)=>{
       if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
       if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
