@@ -32,3 +32,5 @@ Codex branch codex/rendezvous from 8b94e72. Homepage pairs Tiger & Rose and No V
 - 2026-12-20 | Codex | Opening anchored to red ticker top. Each police car follows recorded leader positions at 118/136px path distance. Camaro crosses to center pane after a lap. Verified banner alignment and trailing positions at 320 and 1440, four-width full routes and steady pace.
 
 - 2026-12-20 | Codex | Fast scroll resynchronizes both pairs via their existing routes. 720ms catch-up window after boarding, no continuing boost. Local real-time Chromium 594–796ms to selected panes at 390/1440. Four simulated widths passed reversals and top/footer. Small scroll timing remained unchanged.
+
+- 2026-12-20 | ChatGPT | Replace individual card loops with a connected serpentine circuit across every pane in each rendered row. Both chase pairs take complementary edges and alternate transfer rails each row; preserve path-following cruisers, idle motion, banner opening, scroll targets and existing catch-up behavior. Node syntax passed on REMY; actual route geometry tested at 320/390/768/1440 simulated widths, both halves traverse all panes continuously. Live browser playback pending.
