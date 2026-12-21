@@ -188,7 +188,7 @@
     if(r.divider)return [x,y,angle];
     // Keep the roadblock hop and decoy on horizontal sections of the circuit.
     if(len>80&&Math.abs(Math.sin(angle))<.001){
-      if(a.row===3&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
+      if(a.row===3&&a.i===0)angle+=.12*Math.sin(2*Math.PI*u);
       if(a.row===Math.min(4,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
     }
     return [x,y,angle];
@@ -203,6 +203,36 @@
     return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
   }
   let dividers=[];
+  const roadLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  roadLayer.setAttribute('aria-hidden','true');
+  roadLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:-1';
+  roam.prepend(roadLayer);
+  function drawRoadBridges(){
+    roadLayer.setAttribute('width',String(width));
+    roadLayer.setAttribute('height',String(parseInt(roam.style.height,10)||0));
+    roadLayer.replaceChildren();
+    const line=(x1,x2,y)=>{
+      if(Math.abs(x2-x1)<1)return;
+      const el=document.createElementNS('http://www.w3.org/2000/svg','line');
+      for(const [k,v] of Object.entries({x1,x2,y1:y,y2:y,stroke:'currentColor','stroke-width':2}))el.setAttribute(k,String(v));
+      el.style.color='#171513';
+      roadLayer.append(el);
+    };
+    // Extend the existing inset Rack rule into the outside page rails.
+    const rack=dividers[1];
+    line(0,rack.left,rack.y);line(rack.right,width,rack.y);
+    // Only fill the otherwise empty gaps between card edges and page rails.
+    for(const stop of stops){
+      if(!stop.panes)continue;
+      const p=stop.panes.slice().sort((a,b)=>a.x-b.x),first=p[0],last=p.at(-1);
+      for(const y of [first.y,first.y+first.h])line(0,first.x,y);
+      for(const y of [last.y,last.y+last.h])line(last.x+last.w,width,y);
+      for(let i=1;i<p.length;i++){
+        line(p[i-1].x+p[i-1].w,p[i].x,p[i].y);
+        line(p[i-1].x+p[i-1].w,p[i].x,p[i].y+p[i].h);
+      }
+    }
+  }
   function measure(){
     width=document.documentElement.clientWidth;
     hero=top($('.identity-pixel-ticker'));
@@ -228,6 +258,7 @@
     const oldEnd=lastRow();
     const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route&&routeFor(a.row,a.i));
     stops=next;
+    drawRoadBridges();
     drivers.slice(0,2).forEach((a,i)=>{
       if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
       if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
@@ -287,27 +318,39 @@
       return [s.x+s.dx*t,s.y+s.dy*t,Math.atan2(s.dy,s.dx),-1,t,s.len];
     }};
   }
+  // Join a pane gate to its outer top/bottom corner, then bridge only the
+  // empty margin to the page rail. Never cut diagonally through a mockup.
+  function gateCorner(stop,x,down,leaving){
+    if(!stop.panes)return null;
+    const ordered=stop.panes.slice().sort((a,b)=>a.x-b.x);
+    const pane=x<width/2?ordered[0]:ordered.at(-1);
+    const edge=(down===leaving)?pane.y+pane.h:pane.y;
+    return [x,edge];
+  }
+  function surfaceLink(from,to,down,fromStop,toStop,pageWidth){
+    const [ax,ay]=from,[x,y]=to;
+    const out=gateCorner(fromStop,ax,down,true);
+    const entry=gateCorner(toStop,x,down,false);
+    const rail=ax<pageWidth/2?19:pageWidth-19;
+    const destinationRail=x<pageWidth/2?19:pageWidth-19;
+    const startY=out?out[1]:ay,endY=entry?entry[1]:y;
+    const points=[];
+    if(out)points.push(out);
+    points.push([rail,startY]);
+    // Normally the alternating gates share a page rail. If an expanded
+    // layout changes the side, cross on the existing horizontal surface.
+    if(rail!==destinationRail&&!out)points.push([destinationRail,startY]);
+    points.push([rail===destinationRail||!out?destinationRail:rail,endY]);
+    if(rail!==destinationRail&&out)points.push([destinationRail,endY]);
+    if(entry)points.push(entry);
+    points.push([x,y]);
+    return points;
+  }
   function connect(a,dest,down){
     const route=stops[dest].route&&routeFor(dest,a.i);
     const d=route?gateFor(dest,a.i,down):0;
     const [x,y]=route?onPane(a,route,d):dock(a.i,dest);
-    const gap=down?stops[dest].y-38:stops[a.row].y-38;
-    const points=[];
-    const fromDivider=Boolean(stops[a.row].divider),toDivider=Boolean(stops[dest].divider);
-    if(a.row===0||fromDivider||toDivider||dest===0){
-      // Successive gates alternate sides; the outside border joins the
-      // two horizontal surfaces without jumping across the content.
-      const side=fromDivider?a.x<width/2:toDivider?x<width/2:dest===0?x<width/2:a.x<width/2;
-      const rail=side?19:width-19;
-      if(stops[a.row].panes)points.push([a.x,gap],[rail,gap]);
-      else points.push([rail,a.y]);
-      if(stops[dest].panes)points.push([rail,gap],[x,gap]);
-      else points.push([rail,y]);
-      points.push([x,y]);
-    }else{
-      if(Math.abs(x-a.x)>1)points.push([a.x,gap],[x,gap]);
-      points.push([x,y]);
-    }
+    const points=surfaceLink([a.x,a.y],[x,y],down,stops[a.row],stops[dest],width);
     a.link={dest,d,down,points};
   }
   function advance(a,dt,preview=false){
@@ -418,7 +461,7 @@
     const horizontal=Math.cos(a.angle);
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     const edge=edgePose(a.x,a.heading??a.angle,v.h,width);
-    const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,dividers);
+    const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,dividers.map((r,i)=>i?{...r,left:0,right:width}:r));
     const {x,y,angle,up}=edge||surface||a;
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
@@ -446,7 +489,9 @@
     const path=catchUp?.plans?.[i];
     if(path?.steps && path.done<path.steps){
       const progress=clamp(catchUp.elapsed/syncTime);
-      const end=Math.round(path.steps*(1-(1-progress)**2));
+      const wanted=Math.round(path.steps*(1-(1-progress)**2));
+      const maxSteps=Math.max(1,Math.ceil(dt*1800/(quantum*leader.speed)));
+      const end=Math.min(wanted,path.done+maxSteps);
       while(path.done<end){
         advance(leader,quantum);
         follow(leader,cop,quantum);
@@ -494,7 +539,7 @@
     }
     movePair(0,dt);
     movePair(1,dt);
-    if(catchUp&&catchUp.elapsed>=syncTime)catchUp=null;
+    if(catchUp&&catchUp.elapsed>=syncTime&&catchUp.plans?.every(p=>p.done>=p.steps))catchUp=null;
     if(home&&target===0&&intro===1)catchUp=null;
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
