@@ -174,12 +174,13 @@
   }
   const drivers=fleet.map((v,i)=>({v,i,row:0,d:0,x:0,y:0,angle:0,link:null,
     speed:[112,108,104,100][i]*1.4,up:1}));
-  const routeFor=(row,i)=>stops[row].route;
+  const routeFor=(row,i)=>stops[row].routes?.[i%2]||stops[row].route;
   // Both pairs use the same circuit, starting on opposite rails. Alternate
   // rails on successive rows so each pair snakes across every pane.
   function gateFor(row,i,entering){
     const r=routeFor(row,i);
-    const left=((row%2===1)===(i%2===0));
+    if(r.divider)return entering?0:r.far;
+    const left=(((row+1)%2===1)===(i%2===0));
     return (entering===left)?0:r.far;
   }
   function onPane(a,r,d){
@@ -187,8 +188,8 @@
     if(r.divider)return [x,y,angle];
     // Keep the roadblock hop and decoy on horizontal sections of the circuit.
     if(len>80&&Math.abs(Math.sin(angle))<.001){
-      if(a.row===4&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
-      if(a.row===Math.min(5,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
+      if(a.row===3&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
+      if(a.row===Math.min(4,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
     }
     return [x,y,angle];
   }
@@ -219,13 +220,13 @@
       if(!rows.has(y))rows.set(y,[]);
       rows.get(y).push(paneRoute(card,i));
     });
-    const next=[{y:hero},...dividers.map((divider,i)=>({y:divider.y,divider:i+1,route:dividerRoute(divider,width)})),...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
+    const next=[{y:hero},{y:dividers[0].y,divider:true,route:dividerRoute(dividers,width,0),routes:[dividerRoute(dividers,width,0),dividerRoute(dividers,width,1)]},...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
     const signature=JSON.stringify([next,dividers]);
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
     if(catchUp)catchUp={row:target,elapsed:0,plans:null};
     const oldEnd=lastRow();
-    const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route);
+    const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route&&routeFor(a.row,a.i));
     stops=next;
     drivers.slice(0,2).forEach((a,i)=>{
       if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
@@ -257,24 +258,37 @@
     }else if(!lagging&&catchUp&&catchUp.row!==target){
       catchUp=null;
     }
-    roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':stops[target].divider?'divider-'+stops[target].divider:'row-'+(target-2);
+    roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':stops[target].divider?'ticker-rack':'row-'+(target-1);
     schedule();
   }
-  // Each divider is a full scroll-selected route with two directional legs.
-  // Idle movement continues along the line; an adjacent row can be reached
-  // only by driving through the corresponding endpoint gate.
+  // The ticker and Rack heading form one connected serpentine circuit.
+  // Both pairs cross the ticker, descend an outside rail, and cross the
+  // Rack rule before reaching the exit gate. Each pair starts on its own side.
   const dividerOffset=17;
-  function dividerRoute(road,pageWidth){
-    const left=Math.max(19,road.left),right=Math.min(pageWidth-19,road.right);
-    const span=Math.max(1,right-left),y=road.y-dividerOffset;
-    return {divider:true,left,right,y,length:span*2,far:span,at(distance){
-      const d=((distance%(2*span))+2*span)%(2*span);
-      return d<span?[left+d,y,0,-1,d/span,span]:
-        [right-(d-span),y,Math.PI,-1,(d-span)/span,span];
+  function dividerRoute(roads,pageWidth,side){
+    const [ticker,rack]=roads;
+    const near=side?pageWidth-19:19,farX=side?19:pageWidth-19;
+    const ty=ticker.y-dividerOffset,ry=rack.y-dividerOffset;
+    const points=[[near,ty],[farX,ty],[farX,ry],[near,ry],[near,ty]];
+    const segments=[];
+    let length=0,far=0;
+    for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1],dx=points[i][0]-x,dy=points[i][1]-y;
+      const len=Math.hypot(dx,dy);
+      if(len<.001)continue;
+      segments.push({x,y,dx,dy,len,start:length});
+      length+=len;
+      if(i===3)far=length;
+    }
+    return {divider:true,length,far,at(distance){
+      const d=((distance%length)+length)%length;
+      const s=segments.find(s=>d<s.start+s.len)||segments.at(-1);
+      const t=(d-s.start)/s.len;
+      return [s.x+s.dx*t,s.y+s.dy*t,Math.atan2(s.dy,s.dx),-1,t,s.len];
     }};
   }
   function connect(a,dest,down){
-    const route=stops[dest].route;
+    const route=stops[dest].route&&routeFor(dest,a.i);
     const d=route?gateFor(dest,a.i,down):0;
     const [x,y]=route?onPane(a,route,d):dock(a.i,dest);
     const gap=down?stops[dest].y-38:stops[a.row].y-38;
@@ -316,11 +330,12 @@
       const r=routeFor(a.row,a.i);
       const down=target>a.row;
       const gate=gateFor(a.row,a.i,!down);
-      const remaining=(gate-a.d+r.length)%r.length;
+      const reverse=r.divider&&target<a.row;
+      const remaining=reverse?(a.d-gate+r.length)%r.length:(gate-a.d+r.length)%r.length;
       const exit=target!==a.row&&remaining<=budget;
-      a.d=exit?gate:(a.d+budget)%r.length;
-      const [x,y,angle]=onPane(a,r,a.d);
-      a.x=x;a.y=y;turn(angle);
+      a.d=exit?gate:(a.d+(reverse?-budget:budget)+r.length)%r.length;
+      const [x,y,angle]=onPane(a,r,reverse&&!exit?a.d-.0001:a.d);
+      a.x=x;a.y=y;turn(angle+(reverse?Math.PI:0));
       if(exit)connect(a,a.row+(down?1:-1),down);
       return;
     }
