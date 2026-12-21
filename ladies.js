@@ -200,9 +200,15 @@
     const gap=Math.min(108,(width-88)/3);
     return [width/2+[1.5,.5,-.5,-1.5][i]*gap,stops[row].y-fleet[i].h/2+2];
   }
+  let dividers=[];
   function measure(){
     width=document.documentElement.clientWidth;
     hero=top($('.identity-pixel-ticker'));
+    // The top of the ticker and the Rack heading rule are physical roads.
+    dividers=[$('.top-pixel-ticker'),$('#shop .shop-head')].map(el=>{
+      const r=el.getBoundingClientRect();
+      return {left:r.left,right:r.right,y:Math.round(r.top+scrollY)};
+    });
     effects.width=width;
     roam.style.height=Math.ceil(footer.getBoundingClientRect().bottom+scrollY)+'px';
     const rows=new Map();
@@ -213,7 +219,7 @@
       rows.get(y).push(paneRoute(card,i));
     });
     const next=[{y:hero},...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
-    const signature=JSON.stringify(next);
+    const signature=JSON.stringify([next,dividers]);
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
     if(catchUp)catchUp={row:target,elapsed:0,plans:null};
@@ -260,6 +266,18 @@
     roam.dataset.cue=target===0?'meet':target===lastRow()?'showdown':'row-'+target;
     schedule();
   }
+  // Both pursuit pairs traverse the two horizontal dividers in opposite
+  // directions, rather than skipping straight down from hero to Rack.
+  const dividerOffset=17; // shared centreline for the 34px car sprites
+  function dividerWaypoints(side,roads,pageWidth){
+    const rail=side===0?19:pageWidth-19;
+    const opposite=side===0?pageWidth-19:19;
+    const [ticker,rack]=roads;
+    const ty=ticker.y-dividerOffset,ry=rack.y-dividerOffset;
+    const near=side===0?rack.left:rack.right;
+    const far=side===0?rack.right:rack.left;
+    return [[rail,ty],[opposite,ty],[opposite,ry],[far,ry],[near,ry]];
+  }
   function connect(a,dest,down){
     const route=stops[dest].panes&&routeFor(dest,a.i);
     const d=route?gateFor(dest,a.i,down):0;
@@ -267,12 +285,16 @@
     // Cross a gutter only between panels. All long vertical legs hug a rail.
     const gap=down?stops[dest].y-38:stops[a.row].y-38;
     const points=[];
-    if(a.row===0&&down){
-      const rail=a.x<width/2?19:width-19;
-      points.push([rail,a.y],[rail,gap]);
-    }else if(dest===0){
-      const rail=x<width/2?19:width-19;
-      points.push([a.x,gap],[rail,gap],[rail,y]);
+    if(a.row===0&&down&&dest===1){
+      const road=dividerWaypoints(a.i%2,dividers,width);
+      points.push([road[0][0],a.y],...road,[road.at(-1)[0],gap],[x,gap],[x,y]);
+      a.link={dest,d,down,points};
+      return;
+    }else if(dest===0&&a.row===1){
+      const road=dividerWaypoints(a.i%2,dividers,width).reverse();
+      points.push([a.x,gap],[road[0][0],gap],...road,[road.at(-1)[0],y],[x,y]);
+      a.link={dest,d,down,points};
+      return;
     }else if(Math.abs(x-a.x)>1){
       points.push([a.x,gap]);
     }
@@ -374,13 +396,21 @@
     const dir=Math.sin(heading)>=0?1:-1;
     return {x:left?h/2:pageWidth-h/2,angle:dir*Math.PI/2,up:left?dir:-dir};
   }
+  function dividerPose(x,y,heading,h,roads){
+    if(Math.abs(Math.sin(heading))>1e-4)return null;
+    const road=roads.find(r=>Math.abs(y-(r.y-dividerOffset))<.5&&x>=r.left-1&&x<=r.right+1);
+    if(!road)return null;
+    const right=Math.cos(heading)>=0;
+    return {x,y:road.y-h/2,angle:right?0:Math.PI,up:right?1:-1};
+  }
   function drawDriver(a){
-    const {v,y}=a;
+    const {v}=a;
     // Retain the existing upright behavior off the outside rails.
     const horizontal=Math.cos(a.angle);
     if(Math.abs(horizontal)>1e-6)a.up=Math.sign(horizontal);
     const edge=edgePose(a.x,a.heading??a.angle,v.h,width);
-    const {x,angle,up}=edge||a;
+    const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,dividers);
+    const {x,y,angle,up}=edge||surface||a;
     v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
     v.el.dataset.pane=paneNumber(a);
