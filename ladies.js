@@ -108,58 +108,87 @@
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
   const fleet=[bike,car,police,block];
-  // Cache each card's rounded perimeter in document coordinates. The tangent
-  // turns through a quarter circle at each corner without changing speed.
+  // Build one continuous serpentine circuit per rendered row. The outward
+  // leg alternates top/bottom edges on every pane; the return leg uses the
+  // complementary edges. Midpoints on the outside rails are transfer gates.
   function paneRoute(card,index){
-    const rect=card.getBoundingClientRect();
-    const radius=36, inset=3;
-    const x=rect.left+inset, y=rect.top+scrollY+inset;
-    const w=rect.width-2*inset, h=rect.height-2*inset;
-    const arc=Math.PI*radius/2;
-    const sides=[w,h,w,h].map(size=>size-2*radius);
-    const length=2*(w+h-4*radius)+4*arc;
-    const starts=[[x+radius,y],[x+w,y+radius],[x+w-radius,y+h],[x,y+h-radius]];
-    // At these four gates the vehicle is tangent to the vertical border.
-    return {index,length,x,w,straight:sides[0],downIn:sides[0]+arc,downOut:length/2-arc,
-      upIn:length/2+sides[0]+arc,upOut:length-arc,at(distance){
-      let d=distance%length;
-      for(let i=0;i<4;i++){
-        const [sx,sy]=starts[i], angle=i*Math.PI/2;
-        const dx=Math.cos(angle),dy=Math.sin(angle);
-        if(d<sides[i])return [sx+dx*d,sy+dy*d,angle];
-        d-=sides[i];
-        if(d<arc||i===3){
-          const turn=angle+d/radius;
-          return [sx+dx*sides[i]+radius*(Math.sin(turn)-dy),
-                  sy+dy*sides[i]+radius*(dx-Math.cos(turn)),turn];
-        }
-        d-=arc;
-      }
+    const rect=card.getBoundingClientRect(), inset=3;
+    return {index,x:rect.left+inset,y:rect.top+scrollY+inset,
+      w:Math.max(1,rect.width-2*inset),h:Math.max(1,rect.height-2*inset)};
+  }
+  function snakeRoute(panes){
+    panes=panes.slice().sort((a,b)=>a.x-b.x);
+    const points=[], add=(x,y)=>points.push([x,y]);
+    const edge=(p,low)=>p.y+(low?p.h:0);
+    const first=panes[0], last=panes.at(-1);
+    add(first.x,first.y+first.h/2);
+    panes.forEach((p,i)=>{
+      const low=i%2===1;
+      add(p.x,edge(p,low));
+      add(p.x+p.w,edge(p,low));
+      if(i===panes.length-1)add(p.x+p.w,p.y+p.h/2);
+      else add(p.x+p.w,edge(p,!low));
+    });
+    const farIndex=points.length-1;
+    for(let i=panes.length-1;i>=0;i--){
+      const p=panes[i], low=i%2===0;
+      add(p.x+p.w,edge(p,low));
+      add(p.x,edge(p,low));
+      if(i===0)add(p.x,p.y+p.h/2);
+      else add(p.x,edge(p,!low));
+    }
+    // Chamfer corners while leaving the two straight transfer gates intact.
+    const nodes=[points[0]];
+    let farNode=0;
+    for(let i=1;i<points.length-1;i++){
+      const p=points[i], prev=points[i-1], next=points[i+1];
+      if(i===farIndex){farNode=nodes.length;nodes.push(p);continue;}
+      const a=Math.hypot(p[0]-prev[0],p[1]-prev[1]);
+      const b=Math.hypot(next[0]-p[0],next[1]-p[1]);
+      if(a<.001||b<.001){nodes.push(p);continue;}
+      const cut=Math.min(18,a*.35,b*.35);
+      nodes.push([p[0]+(prev[0]-p[0])*cut/a,p[1]+(prev[1]-p[1])*cut/a],
+                 [p[0]+(next[0]-p[0])*cut/b,p[1]+(next[1]-p[1])*cut/b]);
+    }
+    nodes.push(points.at(-1));
+    const segments=[];
+    let length=0,far=0;
+    for(let i=1;i<nodes.length;i++){
+      if(i-1===farNode)far=length;
+      const [x,y]=nodes[i-1],dx=nodes[i][0]-x,dy=nodes[i][1]-y;
+      const len=Math.hypot(dx,dy);
+      if(len<.001)continue;
+      segments.push({x,y,dx,dy,len,start:length});
+      length+=len;
+    }
+    return {length,far,at(distance){
+      const d=((distance%length)+length)%length;
+      const s=segments.find(s=>d<s.start+s.len)||segments.at(-1);
+      const t=(d-s.start)/s.len, x=s.x+s.dx*t,y=s.y+s.dy*t;
+      const pane=panes.reduce((best,p)=>{
+        const gap=q=>Math.max(q.x-x,0,x-q.x-q.w);
+        return gap(p)<gap(best)?p:best;
+      },first);
+      return [x,y,Math.atan2(s.dy,s.dx),pane.index];
     }};
   }
-  // One persistent cursor per sprite. Only elapsed time moves it. The
-  // selected row determines whether to take the next exit or keep lapping.
   const drivers=fleet.map((v,i)=>({v,i,row:0,d:0,x:0,y:0,angle:0,link:null,
     speed:[112,108,104,100][i]*1.4,up:1}));
-  const routeFor=(row,i)=> {
-    const panes=stops[row].panes;
-    // The Camaro alternates between the right and middle panes on wide rows.
-    return panes[i%2===0?0:panes.length-1-(panes.length===3&&drivers[i].middle?1:0)];
-  };
+  const routeFor=(row,i)=>stops[row].route;
+  // Both pairs use the same circuit, starting on opposite rails. Alternate
+  // rails on successive rows so each pair snakes across every pane.
+  function gateFor(row,i,entering){
+    const r=routeFor(row,i);
+    const left=((row%2===1)===(i%2===0));
+    return (entering===left)?0:r.far;
+  }
   function onPane(a,r,d){
     let [x,y,angle]=r.at(d);
-    // Choreograph the jump and decoy on the straightaways themselves.
-    const u=d/r.straight;
-    if(u<1 && a.row===2 && a.i===0){
-      y-=16*Math.sin(Math.PI*u)**2;
-      angle-=.28*Math.sin(2*Math.PI*u);
-    }
-    if(u<1 && a.row===Math.min(3,lastRow()-1) && a.i===1){
-      angle+=.32*Math.sin(2*Math.PI*u);
-    }
-    if(a.i===0||a.i===2){
-      x=2*r.x+r.w-x;
-      angle=Math.PI-angle;
+    // Keep the roadblock hop and decoy on horizontal sections of the circuit.
+    const u=(d/r.length*4)%1;
+    if(Math.abs(Math.sin(angle))<.001){
+      if(a.row===2&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
+      if(a.row===Math.min(3,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
     }
     return [x,y,angle];
   }
@@ -184,7 +213,7 @@
       if(!rows.has(y))rows.set(y,[]);
       rows.get(y).push(paneRoute(card,i));
     });
-    const next=[{y:hero},...Array.from(rows,([y,panes])=>({y,panes})),{y:top(footer)}];
+    const next=[{y:hero},...Array.from(rows,([y,panes])=>({y,panes,route:snakeRoute(panes)})),{y:top(footer)}];
     const signature=JSON.stringify(next);
     if(signature===measure.signature){choose();return;}
     measure.signature=signature;
@@ -234,7 +263,7 @@
   }
   function connect(a,dest,down){
     const route=stops[dest].panes&&routeFor(dest,a.i);
-    const d=route?(down?route.downIn:route.upIn):0;
+    const d=route?gateFor(dest,a.i,down):0;
     const [x,y]=route?onPane(a,route,d):dock(a.i,dest);
     // Cross a gutter only between panels. All long vertical legs hug a rail.
     const gap=down?stops[dest].y-38:stops[a.row].y-38;
@@ -270,23 +299,8 @@
     if(!a.link){
       const r=routeFor(a.row,a.i);
       const down=target>a.row;
-      const gate=down?r.downOut:r.upOut;
+      const gate=gateFor(a.row,a.i,!down);
       const remaining=(gate-a.d+r.length)%r.length;
-      // Cross the shared horizontal gutter at a tangent, preserving the chase.
-      if(a.i===1&&target===a.row&&stops[a.row].panes.length===3){
-        const gate=a.middle?r.straight:r.length/2+r.straight;
-        const atCrossing=(gate-a.d+r.length)%r.length<=budget;
-        // Complete a lap before switching columns.
-        if(atCrossing)a.lapped=!a.lapped;
-        if(atCrossing&&!a.lapped){
-          [a.x,a.y]=r.at(gate);
-          a.middle=!a.middle;
-          const next=routeFor(a.row,a.i);
-          const d=a.middle?next.length/2:0;
-          a.link={dest:a.row,d,down:false,points:[next.at(d)]};
-          return;
-        }
-      }
       const exit=target!==a.row&&remaining<=budget;
       a.d=exit?gate:(a.d+budget)%r.length;
       const [x,y,angle]=onPane(a,r,a.d);
@@ -357,7 +371,7 @@
     v.el.dataset.pane=paneNumber(a);
   }
   function paneNumber(a){
-    return String(!a.link&&stops[a.row].panes?routeFor(a.row,a.i).index+1:0);
+    return String(!a.link&&stops[a.row].panes?routeFor(a.row,a.i).at(a.d)[3]+1:0);
   }
   // Count small path steps on a private cursor. Both leaders reach the new
   // row together, even when one still has most of a lap before its exit.
