@@ -169,7 +169,7 @@
         const gap=q=>Math.max(q.x-x,0,x-q.x-q.w);
         return gap(p)<gap(best)?p:best;
       },first);
-      return [x,y,Math.atan2(s.dy,s.dx),pane.index];
+      return [x,y,Math.atan2(s.dy,s.dx),pane.index,t,s.len];
     }};
   }
   const drivers=fleet.map((v,i)=>({v,i,row:0,d:0,x:0,y:0,angle:0,link:null,
@@ -183,10 +183,9 @@
     return (entering===left)?0:r.far;
   }
   function onPane(a,r,d){
-    let [x,y,angle]=r.at(d);
+    let [x,y,angle,,u,len]=r.at(d);
     // Keep the roadblock hop and decoy on horizontal sections of the circuit.
-    const u=(d/r.length*4)%1;
-    if(Math.abs(Math.sin(angle))<.001){
+    if(len>80&&Math.abs(Math.sin(angle))<.001){
       if(a.row===2&&a.i===0)y-=12*Math.sin(Math.PI*u)**2;
       if(a.row===Math.min(3,lastRow()-1)&&a.i===1)angle+=.24*Math.sin(2*Math.PI*u);
     }
