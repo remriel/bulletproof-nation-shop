@@ -245,7 +245,7 @@
     const line=scrollY+innerHeight*.5;
     // Leave the banner while it is still visible. Return only near the top.
     let next=scrollY>(target===0?28:6)?1:0;
-    for(let i=1;i<lastRow();i++){
+    if(next!==0)for(let i=1;i<lastRow();i++){
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
