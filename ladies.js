@@ -141,15 +141,27 @@
     const nodes=points,farNode=farIndex;
     const segments=[];
     let length=0,far=0;
+    const gates={};
+    const recordGate=(x,y,d)=>{
+      if(Math.abs(x-first.x)<.001){
+        if(Math.abs(y-first.y)<.001)gates.leftTop=d;
+        if(Math.abs(y-first.y-first.h)<.001)gates.leftBottom=d;
+      }
+      if(Math.abs(x-last.x-last.w)<.001){
+        if(Math.abs(y-last.y)<.001)gates.rightTop=d;
+        if(Math.abs(y-last.y-last.h)<.001)gates.rightBottom=d;
+      }
+    };
     for(let i=1;i<nodes.length;i++){
       if(i-1===farNode)far=length;
       const [x,y]=nodes[i-1],dx=nodes[i][0]-x,dy=nodes[i][1]-y;
+      recordGate(x,y,length);
       const len=Math.hypot(dx,dy);
       if(len<.001)continue;
       segments.push({x,y,dx,dy,len,start:length});
       length+=len;
     }
-    return {length,far,at(distance){
+    return {length,far,gates,at(distance){
       const d=((distance%length)+length)%length;
       const s=segments.find(s=>d<s.start+s.len)||segments.at(-1);
       const t=(d-s.start)/s.len, x=s.x+s.dx*t,y=s.y+s.dy*t;
@@ -169,7 +181,9 @@
     const r=routeFor(row,i);
     if(r.divider)return entering?0:r.far;
     const left=(((row+1)%2===1)===(i%2===0));
-    return (entering===left)?0:r.far;
+    // Upper and lower corner gates put every between-row transfer on
+    // a horizontal border immediately adjacent to the outside screen rail.
+    return r.gates[(entering===left?'left':'right')+(entering?'Top':'Bottom')];
   }
   function onPane(a,r,d){
     // Keep the wheel path on the border throughout the chase.
@@ -270,33 +284,18 @@
       return [s.x+s.dx*t,s.y+s.dy*t,Math.atan2(s.dy,s.dx),-1,t,s.len];
     }};
   }
-  // Join a pane gate to its outer top/bottom corner, then bridge only the
-  // empty margin to the page rail. Never cut diagonally through a mockup.
-  function gateCorner(stop,x,down,leaving){
-    if(!stop.panes)return null;
-    const ordered=stop.panes.slice().sort((a,b)=>a.x-b.x);
-    const pane=x<width/2?ordered[0]:ordered.at(-1);
-    const edge=(down===leaving)?pane.y+pane.h:pane.y;
-    return [x,edge];
-  }
+  // Every transfer between distinct surfaces uses an outside screen rail.
+  // Pane gates are on their top/bottom corners, so the approach and departure
+  // run horizontally along the continuation of an existing border.
   function surfaceLink(from,to,down,fromStop,toStop,pageWidth){
     const [ax,ay]=from,[x,y]=to;
-    const out=gateCorner(fromStop,ax,down,true);
-    const entry=gateCorner(toStop,x,down,false);
-    const rail=ax<pageWidth/2?19:pageWidth-19;
+    const sourceRail=ax<pageWidth/2?19:pageWidth-19;
     const destinationRail=x<pageWidth/2?19:pageWidth-19;
-    const startY=out?out[1]:ay,endY=entry?entry[1]:y;
-    const points=[];
-    if(out)points.push(out);
-    points.push([rail,startY]);
-    // Normally the alternating gates share a page rail. If an expanded
-    // layout changes the side, cross on the existing horizontal surface.
-    if(rail!==destinationRail&&!out)points.push([destinationRail,startY]);
-    points.push([rail===destinationRail||!out?destinationRail:rail,endY]);
-    if(rail!==destinationRail&&out)points.push([destinationRail,endY]);
-    if(entry)points.push(entry);
-    points.push([x,y]);
-    return points;
+    // The opening can reach either rail on its banner; the footer can
+    // receive either rail on its top border. Keep the same rail between
+    // adjacent chase surfaces, including the Rack and first mockup.
+    const rail=!fromStop.route?destinationRail:sourceRail;
+    return [[rail,ay],[rail,y],[x,y]];
   }
   function connect(a,dest,down){
     const route=stops[dest].route&&routeFor(dest,a.i);
