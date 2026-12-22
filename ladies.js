@@ -2,7 +2,8 @@
   const $ = s => document.querySelector(s);
   const button = $('#motion');
   const roam = $('#bpn-roam');
-  const cast = [false,true].map(dark => {
+  const cast = [false,true,false,true].map((dark,index) => {
+    const officer=index>=2;
     const c = document.createElement('canvas');
     c.width = 20;
     c.height = 30;
@@ -11,7 +12,8 @@
     // Keep runners and vehicles inside the same clipped, non-layout layer.
     (roam || document.body).append(c);
     const g = c.getContext('2d');
-    const [hair,shine,skin,shirt,pants] = dark
+    const [hair,shine,skin,shirt,pants] = officer
+      ? ['#25313f','#63798e',dark?'#b77c5f':'#e6b28d','#253b55','#192a3e'] : dark
       ? ['#341821','#743833','#ce8059','#211e29','#484353']
       : ['#bf722e','#ffda78','#ffc592','#fff8ed','#bc122c'];
     const ink = '#180f17';
@@ -52,6 +54,12 @@
       limb(skin,7,11,elbow,14);
       limb(skin,elbow,14,elbow+2,climb?6+beat:stride>0?17:10);
       box(shirt,6,10,4,3);
+      if(officer){
+        // Uniform cap, visor, badge and duty belt in the existing pixel scale.
+        box('#253b55',5,0,10,4);box('#63798e',6,0,8,1);
+        box('#152130',10,3,7,2);box('#e6c477',11,1,2,2);
+        box('#e6c477',11,11,2,2);box('#111b29',7,16,7,2);
+      }
       if(action==='aim'){
         box(skin,11,11,7,2);box(ink,16,10,4,2);box(ink,16,12,2,2);
       }
@@ -355,8 +363,33 @@
   function follow(leader,cop,dt){
     const sample={x:leader.x,y:leader.y,angle:leader.angle,
       pane:paneNumber(leader)};
-    const gap=leader.i===0?118:136;
+    const normalGap=leader.i===0?118:136;
     const trail=cop.trail??=[];
+    const footerMode=leader.row===lastRow()&&!leader.link&&(target===lastRow()||ending>0);
+    // Finish following the recorded route before parking on the footer road.
+    if(footerMode){
+      cop.footerGap=Math.max(0,(cop.footerGap??normalGap)-dt*cop.speed);
+      if(cop.footerParking||Math.abs(cop.y-dock(cop.i,lastRow())[1])<.5){
+        cop.footerParking=true;
+        const [x,y]=dock(cop.i,lastRow());
+        const dx=x-cop.x;
+        cop.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*cop.speed);
+        cop.y=y;
+        cop.angle=cop.heading=dx<0?Math.PI:0;
+        cop.footerParked=Math.abs(x-cop.x)<.01;
+        cop.v.el.dataset.pane='0';
+        return;
+      }
+    }else if(cop.footerParking){
+      // Rejoin the chase from the actual parked position on reverse scroll.
+      trail.length=0;
+      trail.push({x:cop.x,y:cop.y,angle:cop.angle,pane:'0',s:0},{...sample,s:normalGap});
+      delete cop.footerParking;delete cop.footerParked;delete cop.footerGap;
+    }else if(cop.footerGap!==undefined){
+      cop.footerGap=Math.min(normalGap,cop.footerGap+dt*cop.speed);
+      if(cop.footerGap===normalGap)delete cop.footerGap;
+    }
+    const gap=cop.footerGap??normalGap;
     if(!trail.length){
       const [x,y]=dock(cop.i,0);
       cop.x=x;cop.y=y;
@@ -383,7 +416,7 @@
     const behind=trail.at(-1).s-gap;
     while(trail.length>2&&trail[1].s<=behind)trail.shift();
     const [a,b]=trail;
-    const t=clamp((behind-a.s)/(b.s-a.s));
+    const t=clamp((behind-a.s)/Math.max(.001,b.s-a.s));
     cop.x=mix(a.x,b.x,t);
     cop.y=mix(a.y,b.y,t);
     const delta=b.angle-a.angle;
@@ -505,12 +538,14 @@
       const goal=target===0?1:1.32;
       intro+=Math.sign(goal-intro)*Math.min(step,Math.abs(goal-intro));
     }
-    ending=arrived&&target===lastRow()?clamp(ending+dt*.7):clamp(ending-dt*(catchUp?7:.7));
+    const footerReady=arrived&&drivers.slice(2).every(a=>a.footerParked);
+    ending=footerReady&&target===lastRow()?clamp(ending+dt*.30):clamp(ending-dt*(catchUp?1.1:.30));
     const riding=intro>=1.32&&ending===0;
-    cast.forEach((a,i)=>{
+    cast.slice(0,2).forEach((a,i)=>{
       a.c.hidden=riding;
       seats[i].setAttribute('visibility',riding?'visible':'hidden');
     });
+    cast.slice(2).forEach(a=>{a.c.hidden=ending===0;});
     if(catchUp&&riding){
       catchUp.plans??=drivers.slice(0,2).map(plan);
       catchUp.elapsed+=dt;
@@ -524,7 +559,7 @@
     if(home&&intro<1.32){
       const p=clamp((intro-1)/.32);
       roam.dataset.scene=p?'boarding':'meet';
-      cast.forEach((a,i)=>{
+      cast.slice(0,2).forEach((a,i)=>{
         const side=i?1:-1;
         const [distance,facing]=along(travel*55,Math.min(90,width*.15));
         const meet=mid+side*(22+distance*ease((intro-.8)/.2));
@@ -536,21 +571,36 @@
     }else if(ending>0){
       roam.dataset.scene='showdown';
       const y=stops[lastRow()].y;
-      const exit=ease(ending/.35);
+      const exit=clamp(ending/.25);
+      const run=clamp((ending-.25)/.50);
+      const exchange=ending>=.80;
+      const spacing=Math.min(55,width*.13);
+      const spread=Math.min(150,width*.24);
+      const positions=[mid+spread+spacing*.5,mid+spread-spacing*.5,
+                       mid-spread+spacing*.5,mid-spread-spacing*.5];
       effects.style.top=(y-72)+'px';
+      roam.dataset.showdown=exit<1?'dismount':run<1?'cross':'exchange';
       cast.forEach((_,i)=>{
-        const pace=12*Math.sin(travel*1.45+i)*ease((ending-.85)/.15);
-        actor(i,drivers[i].x-exit*22+pace,y-16*Math.sin(Math.PI*exit),-1,exit<1?'jump':ending<.9?'aim':'run');
-        cast[i].c.style.transformOrigin='center bottom';
-        cast[i].c.style.transform+=' scale(.78)';
+        const parked=drivers[i].x;
+        const dest=Math.max(18,Math.min(width-18,positions[i]));
+        const stepOut=parked+Math.sign(dest-parked)*Math.min(18,Math.abs(dest-parked));
+        const x=exit<1?mix(parked,stepOut,ease(exit)):mix(stepOut,dest,run);
+        const facing=run<1?(dest>=parked?1:-1):i<2?-1:1;
+        actor(i,x,y-20*Math.sin(Math.PI*exit),facing,
+          exit<1?'jump':run<1?'run':'aim');
       });
-      if(ending>.4&&ending<.84){
-        const shot=(ending-.4)/.22,q=shot%1;
-        const x=mix(drivers[1].x-38,drivers[2].x,shot<1?q:1-q);
-        ctx.fillStyle='#ffb323';ctx.fillRect(x-8,41,16,3);
-        ctx.fillStyle='#fff2b1';ctx.fillRect(x-3,38,6,9);
+      if(exchange){
+        // Repeating short arcade-style exchange only after all four are in place.
+        const beat=(travel*2.5)%2;
+        const q=beat%1;
+        if(q<.38){
+          const shooter=beat<1?1:2,receiver=beat<1?2:1;
+          const x=mix(positions[shooter],positions[receiver],q/.38);
+          ctx.fillStyle='#ffb323';ctx.fillRect(x-5,41,10,2);
+          ctx.fillStyle='#fff2b1';ctx.fillRect(x-2,39,4,6);
+        }
       }
-    }else roam.dataset.scene='chase';
+    }else {roam.dataset.scene='chase';delete roam.dataset.showdown;}
   }
   function tick(now){
     frame=0;
