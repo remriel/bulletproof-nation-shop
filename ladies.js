@@ -575,18 +575,21 @@
       const run=clamp((ending-.25)/.50);
       const exchange=ending>=.80;
       const spacing=Math.min(55,width*.13);
-      const spread=Math.min(150,width*.24);
-      const positions=[mid+spread+spacing*.5,mid+spread-spacing*.5,
-                       mid-spread+spacing*.5,mid-spread-spacing*.5];
+      const spread=Math.min(185,width*.30);
+      // Both officers cross from their parked cruisers to the opposite side.
+      // The women cross in the other direction, passing on a separate depth lane.
+      const positions=[mid-spread-spacing*.5,mid-spread+spacing*.5,
+                       mid+spread-spacing*.5,mid+spread+spacing*.5];
       effects.style.top=(y-72)+'px';
-      roam.dataset.showdown=exit<1?'dismount':run<1?'cross':'exchange';
+      roam.dataset.showdown=exit<1?'dismount':run<1?'cross':exchange?'exchange':'ready';
       cast.forEach((_,i)=>{
         const parked=drivers[i].x;
         const dest=Math.max(18,Math.min(width-18,positions[i]));
         const stepOut=parked+Math.sign(dest-parked)*Math.min(18,Math.abs(dest-parked));
         const x=exit<1?mix(parked,stepOut,ease(exit)):mix(stepOut,dest,run);
-        const facing=run<1?(dest>=parked?1:-1):i<2?-1:1;
-        actor(i,x,y-20*Math.sin(Math.PI*exit),facing,
+        const facing=run<1?(dest>=parked?1:-1):i<2?1:-1;
+        const depth=i<2?8*Math.sin(Math.PI*run):0;
+        actor(i,x,y-20*Math.sin(Math.PI*exit)-depth,facing,
           exit<1?'jump':run<1?'run':'aim');
       });
       if(exchange){
