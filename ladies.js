@@ -508,7 +508,8 @@
     const roads=[{left:0,right:width,y:hero},...dividers.map((r,i)=>i?{...r,left:0,right:width}:r),{left:0,right:width,y:stops[lastRow()].y+2}];
     const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,roads);
     const pane=paneSurfacePose(a.x,a.y,a.heading??a.angle,v.h);
-    const {x,y,angle,up}=edge||surface||pane||a;
+    // Edge pose overrides x and orientation only; retain the live route y.
+    const {x,y,angle,up}={...a,...(edge||surface||pane||{})};
     const boundedX=insideX(x,angle,up,v.w,v.h,v===bike?v.h*.8:0,width);
     v.el.style.transform='translate('+(boundedX-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
