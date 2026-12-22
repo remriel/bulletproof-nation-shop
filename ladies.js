@@ -260,12 +260,12 @@
   // A scroll-selected stage must catch up even after a small scroll.
   // Only stage changes trigger a bounded transfer; idle laps keep normal speed.
   const syncTime=.9;
-  let fastHome=false,previousScroll=scrollY,scrollSamples=[];
-  const catchDuration=()=>fastHome?.32:syncTime;
+  let fastHome=false,fastFooter=false,previousScroll=scrollY,scrollSamples=[];
+  const catchDuration=()=>(fastHome||fastFooter)?.32:syncTime;
   // A rapid top return may restart only when the entire previous cast is
   // below the visible area. Never skip a visible character across a gap.
   function resetOpening(){
-    intro=0;ending=0;travel=0;footClock=0;catchUp=null;fastHome=false;
+    intro=0;ending=0;travel=0;footClock=0;catchUp=null;fastHome=fastFooter=false;
     drivers.forEach((a,i)=>{
       [a.x,a.y]=dock(i,0);a.row=0;a.d=0;a.link=null;
       a.angle=a.heading=i%2===0?Math.PI:0;a.up=i%2===0?-1:1;
@@ -275,15 +275,33 @@
     });
     delete roam.dataset.showdown;
   }
+  // Mirror the fast top reset at the footer, without skipping visible travel.
+  // Set the initial dismount pose immediately and let the full scene play.
+  function resetFooter(){
+    intro=1.32;ending=Number.EPSILON;footClock=0;catchUp=null;fastHome=fastFooter=false;
+    const row=lastRow();
+    drivers.forEach((a,i)=>{
+      [a.x,a.y]=dock(i,row);a.row=row;a.d=0;a.link=null;
+      a.angle=a.heading=i<2?Math.PI:0;a.up=i<2?-1:1;
+      delete a.trail;delete a.homeGap;delete a.footerGap;
+      delete a.footerParking;delete a.footerParked;
+      if(i>=2){a.footerParking=true;a.footerParked=true;a.footerGap=0;}
+      a.v.el.dataset.pane='0';
+    });
+    delete roam.dataset.showdown;
+  }
   function choose(event){
-    let rapidUp=false;
+    let rapidUp=false,rapidDown=false;
     if(event?.type==='scroll'){
       const now=Number.isFinite(event.timeStamp)?event.timeStamp:performance.now();
-      const y=scrollY,delta=previousScroll-y;
-      if(delta<0)scrollSamples=[];
+      const y=scrollY,delta=y-previousScroll;
+      if(delta&&scrollSamples.length&&Math.sign(delta)!==Math.sign(scrollSamples.at(-1).distance))scrollSamples=[];
       scrollSamples=scrollSamples.filter(sample=>now-sample.time<=240);
-      if(delta>0)scrollSamples.push({time:now,distance:delta});
-      rapidUp=delta>0&&scrollSamples.reduce((sum,sample)=>sum+sample.distance,0)>=Math.max(120,innerHeight*.45);
+      if(delta)scrollSamples.push({time:now,distance:delta});
+      const distance=scrollSamples.reduce((sum,sample)=>sum+sample.distance,0);
+      const threshold=Math.max(120,innerHeight*.45);
+      rapidUp=delta<0&&distance<=-threshold;
+      rapidDown=delta>0&&distance>=threshold;
       previousScroll=y;
     }
     const line=scrollY+innerHeight*.65;
@@ -295,9 +313,16 @@
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
     if(target!==0)fastHome=false;
     else if(rapidUp)fastHome=true;
-    const offscreen=drivers.every(a=>a.y-80>scrollY+innerHeight&&a.y>hero+80);
-    if(fastHome&&target===0&&offscreen){
+    if(target!==lastRow())fastFooter=false;
+    else if(rapidDown)fastFooter=true;
+    const offscreenBelow=drivers.every(a=>a.y-80>scrollY+innerHeight&&a.y>hero+80);
+    const offscreenAbove=drivers.every(a=>a.y+80<scrollY&&a.y<stops[lastRow()].y-80);
+    if(fastHome&&target===0&&offscreenBelow){
       resetOpening();
+      scrollSamples=[];
+      if(enabled)paint(0);
+    }else if(fastFooter&&target===lastRow()&&offscreenAbove){
+      resetFooter();
       scrollSamples=[];
       if(enabled)paint(0);
     }
@@ -574,7 +599,7 @@
     if(path?.steps && path.done<path.steps){
       const progress=clamp(catchUp.elapsed/catchDuration());
       const wanted=Math.round(path.steps*(1-(1-progress)**2));
-      const maxSteps=Math.max(1,Math.ceil(dt*(fastHome?3600:1800)/(quantum*leader.speed)));
+      const maxSteps=Math.max(1,Math.ceil(dt*((fastHome||fastFooter)?3600:1800)/(quantum*leader.speed)));
       const end=Math.min(wanted,path.done+maxSteps);
       while(path.done<end){
         advance(leader,quantum);
@@ -647,6 +672,7 @@
     movePair(1,dt);
     if(catchUp&&catchUp.elapsed>=catchDuration()&&catchUp.plans?.every(p=>p.done>=p.steps))catchUp=null;
     if(homeReady&&target===0&&intro===1){catchUp=null;fastHome=false;}
+    if(footerReady&&target===lastRow()){catchUp=null;fastFooter=false;}
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
     if(homeReady&&intro<1.32){
