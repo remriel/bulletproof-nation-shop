@@ -128,7 +128,13 @@
   }
   function snakeRoute(panes){
     panes=panes.slice().sort((a,b)=>a.x-b.x);
-    const points=[], add=(x,y)=>points.push([x,y]);
+    const points=[], add=(x,y)=>{
+      const previous=points.at(-1);
+      // Adjacent panes can have unequal heights. Cross the gutter horizontally,
+      // then turn along the next pane's side; never take a diagonal shortcut.
+      if(previous&&previous[0]!==x&&previous[1]!==y)points.push([x,previous[1]]);
+      points.push([x,y]);
+    };
     const edge=(p,low)=>p.y+(low?p.h:0);
     const first=panes[0], last=panes.at(-1);
     add(first.x,first.y+first.h/2);
@@ -272,9 +278,13 @@
   // Both pairs cross the ticker, descend an outside rail, and cross the
   // Rack rule before reaching the exit gate. Each pair starts on its own side.
   const dividerOffset=17;
+  // Logical rails are just inside the page; rendering anchors the wheels to
+  // the corresponding screen boundary while keeping the whole sprite inside.
+  const railInset=19;
+  const screenRail=(side,w)=>side?w-railInset:railInset;
   function dividerRoute(roads,pageWidth,side){
     const [ticker,rack]=roads;
-    const near=side?pageWidth-19:19,farX=side?19:pageWidth-19;
+    const near=screenRail(side,pageWidth),farX=screenRail(!side,pageWidth);
     const ty=ticker.y-dividerOffset,ry=rack.y-dividerOffset;
     const points=[[near,ty],[farX,ty],[farX,ry],[near,ry],[near,ty]];
     const segments=[];
@@ -299,8 +309,8 @@
   // run horizontally along the continuation of an existing border.
   function surfaceLink(from,to,down,fromStop,toStop,pageWidth){
     const [ax,ay]=from,[x,y]=to;
-    const sourceRail=ax<pageWidth/2?19:pageWidth-19;
-    const destinationRail=x<pageWidth/2?19:pageWidth-19;
+    const sourceRail=screenRail(ax>=pageWidth/2,pageWidth);
+    const destinationRail=screenRail(x>=pageWidth/2,pageWidth);
     // The opening can reach either rail on its banner; the footer can
     // receive either rail on its top border. Keep the same rail between
     // adjacent chase surfaces, including the Rack and first mockup.
@@ -336,10 +346,17 @@
       const gate=gateFor(a.row,a.i,!down);
       const reverse=r.divider&&target<a.row;
       const remaining=reverse?(a.d-gate+r.length)%r.length:(gate-a.d+r.length)%r.length;
-      const exit=target!==a.row&&remaining<=budget;
+      // Stop at every corner, even in scroll catch-up. The recorded pursuit
+      // trail therefore contains the actual turn instead of cutting across it.
+      const epsilon=1e-7;
+      const segment=r.at(a.d+(reverse?-epsilon:epsilon));
+      const cornerDistance=(reverse?segment[4]:1-segment[4])*segment[5]+epsilon;
+      budget=Math.min(budget,cornerDistance);
+      const exit=target!==a.row&&remaining<=budget+epsilon;
       a.d=exit?gate:(a.d+(reverse?-budget:budget)+r.length)%r.length;
-      const [x,y,angle]=onPane(a,r,reverse&&!exit?a.d-.0001:a.d);
-      a.x=x;a.y=y;turn(angle+(reverse?Math.PI:0));
+      const [x,y,angle]=onPane(a,r,a.d);
+      const dx=x-a.x,dy=y-a.y;
+      a.x=x;a.y=y;turn(Math.hypot(dx,dy)>epsilon?Math.atan2(dy,dx):angle+(reverse?Math.PI:0));
       if(exit)connect(a,a.row+(down?1:-1),down);
       return;
     }
@@ -391,7 +408,13 @@
       cop.footerGap=Math.min(normalGap,cop.footerGap+dt*cop.speed);
       if(cop.footerGap===normalGap)delete cop.footerGap;
     }
-    const gap=cop.footerGap??normalGap;
+    const homeMode=leader.row===0&&!leader.link&&intro<1.32;
+    if(homeMode)cop.homeGap=Math.max(0,(cop.homeGap??normalGap)-dt*cop.speed);
+    else if(cop.homeGap!==undefined){
+      cop.homeGap=Math.min(normalGap,cop.homeGap+dt*cop.speed);
+      if(cop.homeGap===normalGap)delete cop.homeGap;
+    }
+    const gap=cop.footerGap??cop.homeGap??normalGap;
     if(!trail.length){
       const [x,y]=dock(cop.i,0);
       cop.x=x;cop.y=y;
@@ -399,17 +422,19 @@
       trail.push({x,y,angle:leader.i===0?Math.PI:0,pane:'0',s:0},
                  {...sample,s:gap});
     }
-    if(!leader.link&&leader.row===0&&intro<1.32){
+    if(homeMode&&Math.abs(cop.y-dock(cop.i,0)[1])<.01){
       const [x,y]=dock(cop.i,0);
-      const dx=x-cop.x,dy=y-cop.y;
-      const fraction=Math.min(1,leader.speed*dt*(catchUp ? 12 : 1)/Math.max(.001,Math.hypot(dx,dy)));
-      cop.x+=dx*fraction;cop.y+=dy*fraction;
+      const dx=x-cop.x;
+      // Reaching home must follow the trail first, including the outside rail.
+      // Once on the home surface, parking is horizontal only.
+      cop.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*cop.speed);cop.y=y;
       cop.angle=leader.i===0?Math.PI:0;
       cop.heading=cop.angle;
       cop.v.el.dataset.pane='0';
       trail[0]={x:cop.x,y:cop.y,angle:cop.angle,s:0,pane:'0'};
-      trail[1]={...sample,s:gap};
+      trail[1]={...sample,s:normalGap};
       trail.length=2;
+      delete cop.homeGap;
       return;
     }
     const last=trail.at(-1);
@@ -433,10 +458,10 @@
   // outward, then anchor its wheel baseline to x=0 or x=viewport width.
   function edgePose(x,heading,h,pageWidth){
     if(Math.abs(Math.cos(heading))>1e-4)return null;
-    const left=x<=20,right=x>=pageWidth-20;
+    const left=x<=railInset+1,right=x>=pageWidth-railInset-1;
     if(!left&&!right)return null;
     const dir=Math.sin(heading)>=0?1:-1;
-    return {x:left?h/2:pageWidth-h/2,angle:dir*Math.PI/2,up:left?dir:-dir};
+    return {x:left?h/2+1:pageWidth-h/2-1,angle:dir*Math.PI/2,up:left?dir:-dir};
   }
   function dividerPose(x,y,heading,h,roads){
     if(Math.abs(Math.sin(heading))>1e-4)return null;
@@ -466,6 +491,14 @@
     }
     return null;
   }
+  // Bound the actual rotated footprint, not just the sprite center. Include
+  // the motorcycle rider protruding above its SVG and a pixel rounding guard.
+  function insideX(x,angle,up,w,h,roof,pageWidth){
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    const extents=[-w/2,w/2].flatMap(dx=>[-h/2-roof,h/2].map(dy=>dx*cos-dy*up*sin));
+    const lo=1-Math.min(...extents),hi=pageWidth-1-Math.max(...extents);
+    return Math.max(lo,Math.min(hi,x));
+  }
   function drawDriver(a){
     const {v}=a;
     // Retain the existing upright behavior off the outside rails.
@@ -475,8 +508,10 @@
     const roads=[{left:0,right:width,y:hero},...dividers.map((r,i)=>i?{...r,left:0,right:width}:r),{left:0,right:width,y:stops[lastRow()].y+2}];
     const surface=dividerPose(a.x,a.y,a.heading??a.angle,v.h,roads);
     const pane=paneSurfacePose(a.x,a.y,a.heading??a.angle,v.h);
-    const {x,y,angle,up}=edge||surface||pane||a;
-    v.el.style.transform='translate('+(x-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
+    // Edge pose overrides x and orientation only; retain the live route y.
+    const {x,y,angle,up}={...a,...(edge||surface||pane||{})};
+    const boundedX=insideX(x,angle,up,v.w,v.h,v===bike?v.h*.8:0,width);
+    v.el.style.transform='translate('+(boundedX-v.w/2)+'px,'+(y-v.h/2)+'px) rotate('+(angle*180/Math.PI%360)+'deg) scaleY('+up+')';
     if(a.i>=2)return;
     v.el.dataset.pane=paneNumber(a);
   }
@@ -522,7 +557,8 @@
     c.hidden=false;
     c.style.transformOrigin='center';
     c.dataset.action=action;
-    c.style.transform='translate('+Math.round(x-14)+'px,'+Math.round(y-42)+'px) scaleX('+dir+')';
+    const boundedX=Math.max(16,Math.min(width-16,x));
+    c.style.transform='translate('+Math.round(boundedX-14)+'px,'+Math.round(y-42)+'px) scaleX('+dir+')';
     pose(action,action==='run'?Math.floor(travel*11)%4:0);
   }
   // Reflect at the ends of each rail using elapsed time alone.
