@@ -31,7 +31,7 @@
         const dx=side*stride, knee=9+Math.round(dx*.65)+(low?3:0);
         const y=low?23:dx>2?19:22;
         const foot=air?23:climb&&dx>0?22:dx<0?25:28;
-        const tone=side===1?pants:dark?'#302c38':'#781225';
+        const tone=side===1?pants:officer?'#101f2f':dark?'#302c38':'#781225';
         limb(tone,8,hip,knee,y);
         limb(tone,knee,y,8+dx,foot-2);
         box(ink,8+dx,foot-1,3,3);
@@ -39,16 +39,18 @@
       }
       g.save();
       g.translate(0,hip-16);
-      box(hair,6,2,8,dark?12:6);
+      box(hair,6,2,8,officer?5:dark?12:6);
       box(shine,7,1,6,2);
-      if(dark) limb(hair,6,5,2,10+beat%2);
-      else {box(hair,3,1,4,4);box(shine,4,0,3,3);box('#ec2540',6,3,2,2)}
+      if(!officer){
+        if(dark) limb(hair,6,5,2,10+beat%2);
+        else {box(hair,3,1,4,4);box(shine,4,0,3,3);box('#ec2540',6,3,2,2)}
+      }
       box(skin,9,4,6,5);box(skin,10,8,3,3);
       box(shine,7,3,5,2);box(ink,13,5,1,2);box('#912737',14,8,1,1);
       limb(skin,11,10,14,13);
       limb(skin,14,13,16,climb?3+beat:air?7:10);
       box(shirt,7,10,7,5);box(shirt,8,14,5,3);
-      box(dark?'#ee3342':ink,11,12,2,2);
+      box(officer?'#152130':dark?'#ee3342':ink,11,12,2,2);
       box(ink,7,16,6,1);box('#f6ba68',11,16,2,1);
       const elbow=5-Math.round(stride*.6);
       limb(skin,7,11,elbow,14);
