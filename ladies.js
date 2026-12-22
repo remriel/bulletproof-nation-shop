@@ -95,6 +95,9 @@
       pixel('#ffc592',24,2,4,2);pixel('#180f17',27,3,2,2);
       pixel('#bc122c',16,6,8,3);pixel('#bc122c',22,8,3,5);
       pixel('#180f17',21,12,5,2);pixel('#781225',15,7,3,4);
+    }else if(i>=2){
+      // Uniformed driver visible through the cruiser's existing side window.
+      pixel('#253b55',17,1,4,1);pixel(i===3?'#b77c5f':'#e6b28d',18,2,3,1);
     }else{
       // A tiny brunette profile stays inside the Camaro's front side window.
       pixel('#341821',25,4,3,3);pixel('#743833',25,4,2,1);
@@ -103,7 +106,7 @@
     svg.append(group);veh._seat=group;return group;
   }
   const [bike,car,police,block]=window.bpnFleet;
-  const seats=[seatArt(bike,0),seatArt(car,1)];
+  const seats=[seatArt(bike,0),seatArt(car,1),seatArt(police,2),seatArt(block,3)];
   const clamp=t=>Math.max(0,Math.min(1,t));
   const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -114,7 +117,7 @@
   roam.append(effects);
   let width,hero,stops=[],target=0,intro=0,ending=0,frame=0,last=0,enabled=false;
   // Scene time follows Rack rows. Travel continues between row changes.
-  let travel=0;
+  let travel=0,footClock=0;
   const top=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const bottom=el=>Math.round(el.getBoundingClientRect().bottom+scrollY);
   const fleet=[bike,car,police,block];
@@ -241,8 +244,8 @@
     const oldEnd=lastRow();
     const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route&&routeFor(a.row,a.i));
     stops=next;
+    if(oldEnd<0){resetOpening();choose();return;}
     drivers.slice(0,2).forEach((a,i)=>{
-      if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
       if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
       if(a.link){
         const dest=a.link.dest===oldEnd?lastRow():Math.min(lastRow(),a.link.dest);
@@ -257,7 +260,32 @@
   // A scroll-selected stage must catch up even after a small scroll.
   // Only stage changes trigger a bounded transfer; idle laps keep normal speed.
   const syncTime=.9;
+  let fastHome=false,previousScroll=scrollY,scrollSamples=[];
+  const catchDuration=()=>fastHome?.32:syncTime;
+  // A rapid top return may restart only when the entire previous cast is
+  // below the visible area. Never skip a visible character across a gap.
+  function resetOpening(){
+    intro=0;ending=0;travel=0;footClock=0;catchUp=null;fastHome=false;
+    drivers.forEach((a,i)=>{
+      [a.x,a.y]=dock(i,0);a.row=0;a.d=0;a.link=null;
+      a.angle=a.heading=i%2===0?Math.PI:0;a.up=i%2===0?-1:1;
+      delete a.trail;delete a.homeGap;delete a.footerGap;
+      delete a.footerParking;delete a.footerParked;
+      a.v.el.dataset.pane='0';
+    });
+    delete roam.dataset.showdown;
+  }
   function choose(event){
+    let rapidUp=false;
+    if(event?.type==='scroll'){
+      const now=Number.isFinite(event.timeStamp)?event.timeStamp:performance.now();
+      const y=scrollY,delta=previousScroll-y;
+      if(delta<0)scrollSamples=[];
+      scrollSamples=scrollSamples.filter(sample=>now-sample.time<=240);
+      if(delta>0)scrollSamples.push({time:now,distance:delta});
+      rapidUp=delta>0&&scrollSamples.reduce((sum,sample)=>sum+sample.distance,0)>=Math.max(120,innerHeight*.45);
+      previousScroll=y;
+    }
     const line=scrollY+innerHeight*.65;
     const previous=target;
     let next=scrollY>(target===0?28:6)?1:0;
@@ -265,6 +293,14 @@
       if(stops[i].y<=line+(target>=i?24:0))next=i;
     }
     target=bottom(footer)-innerHeight-scrollY<=(target===lastRow()?28:3)?lastRow():next;
+    if(target!==0)fastHome=false;
+    else if(rapidUp)fastHome=true;
+    const offscreen=drivers.every(a=>a.y-80>scrollY+innerHeight&&a.y>hero+80);
+    if(fastHome&&target===0&&offscreen){
+      resetOpening();
+      scrollSamples=[];
+      if(enabled)paint(0);
+    }
     const lagging=drivers.slice(0,2).some(a=>a.row!==target||a.link);
     if(lagging&&(target!==previous||(!catchUp&&event?.type==='scroll'))){
       catchUp={row:target,elapsed:0,plans:null};
@@ -408,7 +444,7 @@
       cop.footerGap=Math.min(normalGap,cop.footerGap+dt*cop.speed);
       if(cop.footerGap===normalGap)delete cop.footerGap;
     }
-    const homeMode=leader.row===0&&!leader.link&&intro<1.32;
+    const homeMode=leader.row===0&&!leader.link&&(intro<1.32||target===0);
     if(homeMode)cop.homeGap=Math.max(0,(cop.homeGap??normalGap)-dt*cop.speed);
     else if(cop.homeGap!==undefined){
       cop.homeGap=Math.min(normalGap,cop.homeGap+dt*cop.speed);
@@ -536,9 +572,9 @@
     const leader=drivers[i],cop=drivers[i+2];
     const path=catchUp?.plans?.[i];
     if(path?.steps && path.done<path.steps){
-      const progress=clamp(catchUp.elapsed/syncTime);
+      const progress=clamp(catchUp.elapsed/catchDuration());
       const wanted=Math.round(path.steps*(1-(1-progress)**2));
-      const maxSteps=Math.max(1,Math.ceil(dt*1800/(quantum*leader.speed)));
+      const maxSteps=Math.max(1,Math.ceil(dt*(fastHome?3600:1800)/(quantum*leader.speed)));
       const end=Math.min(wanted,path.done+maxSteps);
       while(path.done<end){
         advance(leader,quantum);
@@ -567,44 +603,64 @@
     const x=distance-leg*length;
     return leg%2 ? [length-x,-1] : [x,1];
   }
+  // Each officer follows the corresponding woman along the hero road.
+  // Both pairs reverse naturally at the ends of their own running lanes.
+  function openingPose(i){
+    const right=i%2===1,officer=i>=2;
+    const span=Math.max(1,width/2-42),lag=Math.min(48,span*.32);
+    const [distance,dir]=along(footClock*105+(officer?0:lag),span);
+    const x=20+distance;
+    const chaseX=right?width-x:x;
+    const entry=ease(Math.min(intro,1));
+    const start=dock(i,0)[0];
+    return {x:mix(start,chaseX,entry),dir:(right?-1:1)*dir};
+  }
   function paint(dt=0){
     const home=drivers.slice(0,2).every(a=>a.row===0&&!a.link);
     const arrived=drivers.slice(0,2).every(a=>a.row===lastRow()&&!a.link);
     const mid=width/2;
-    const step=dt*(catchUp ? 8 : .42);
-    if(home){
+    const homeReady=home&&drivers.slice(2).every(a=>{
+      const [x,y]=dock(a.i,0);
+      return Math.abs(a.x-x)<.5&&Math.abs(a.y-y)<.5;
+    });
+    if(homeReady){
       const goal=target===0?1:1.32;
-      intro+=Math.sign(goal-intro)*Math.min(step,Math.abs(goal-intro));
+      // Always allow an opening foot chase before a departure. A later scroll
+      // can request boarding but cannot skip the four runners' scene.
+      const rate=intro<1?.95:target===0?.75:.40;
+      const limit=intro<1?1:goal;
+      intro+=Math.sign(limit-intro)*Math.min(dt*rate,Math.abs(limit-intro));
+      if(intro<=1)footClock+=dt;
     }
     const footerReady=arrived&&drivers.slice(2).every(a=>a.footerParked);
-    ending=footerReady&&target===lastRow()?clamp(ending+dt*.30):clamp(ending-dt*(catchUp?1.1:.30));
+    ending=footerReady&&target===lastRow()?clamp(ending+dt*.30):clamp(ending-dt*(fastHome?3.5:catchUp?1.1:.30));
     const riding=intro>=1.32&&ending===0;
-    cast.slice(0,2).forEach((a,i)=>{
-      a.c.hidden=riding;
+    cast.forEach((a,i)=>{
+      a.c.hidden=i<2?riding:ending===0;
       seats[i].setAttribute('visibility',riding?'visible':'hidden');
     });
-    cast.slice(2).forEach(a=>{a.c.hidden=ending===0;});
     if(catchUp&&riding){
       catchUp.plans??=drivers.slice(0,2).map(plan);
       catchUp.elapsed+=dt;
     }
     movePair(0,dt);
     movePair(1,dt);
-    if(catchUp&&catchUp.elapsed>=syncTime&&catchUp.plans?.every(p=>p.done>=p.steps))catchUp=null;
-    if(home&&target===0&&intro===1)catchUp=null;
+    if(catchUp&&catchUp.elapsed>=catchDuration()&&catchUp.plans?.every(p=>p.done>=p.steps))catchUp=null;
+    if(homeReady&&target===0&&intro===1){catchUp=null;fastHome=false;}
     const ctx=effects.getContext('2d');
     ctx.clearRect(0,0,width,72);
-    if(home&&intro<1.32){
+    if(homeReady&&intro<1.32){
       const p=clamp((intro-1)/.32);
-      roam.dataset.scene=p?'boarding':'meet';
-      cast.slice(0,2).forEach((a,i)=>{
-        const side=i?1:-1;
-        const [distance,facing]=along(travel*55,Math.min(90,width*.15));
-        const meet=mid+side*(22+distance*ease((intro-.8)/.2));
-        const parked=drivers[i].x;
-        const jump=clamp((p-.65)/.35);
-        const x=mix(mix(parked,meet,ease(intro)),parked,ease((p-.12)/.85));
-        actor(i,x,hero-32*Math.sin(Math.PI*jump),p>.12||intro>=1&&facing>0?side:-side,jump?'jump':'run');
+      roam.dataset.scene=p?'boarding':'foot-chase';
+      delete roam.dataset.showdown;
+      cast.forEach((_,i)=>{
+        const run=openingPose(i),parked=dock(i,0)[0];
+        const approach=ease(p/.78),jump=clamp((p-.72)/.28);
+        const x=mix(run.x,parked,approach);
+        const direction=p>0&&Math.abs(parked-run.x)>1?Math.sign(parked-run.x):run.dir;
+        // Small depth offset keeps both runners legible at a turnaround.
+        const lane=i>=2?6*(1-p):0;
+        actor(i,x,hero-lane-24*Math.sin(Math.PI*jump),direction,jump>0?'jump':'run');
       });
     }else if(ending>0){
       roam.dataset.scene='showdown';
