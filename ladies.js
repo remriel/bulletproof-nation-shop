@@ -244,8 +244,8 @@
     const oldEnd=lastRow();
     const previous=drivers.slice(0,2).map(a=>stops[a.row]?.route&&routeFor(a.row,a.i));
     stops=next;
+    if(oldEnd<0){resetOpening();choose();return;}
     drivers.slice(0,2).forEach((a,i)=>{
-      if(oldEnd<0){[a.x,a.y]=dock(i,0);a.angle=i===0?Math.PI:0;return;}
       if(a.row===oldEnd||a.row>=lastRow())a.row=lastRow();
       if(a.link){
         const dest=a.link.dest===oldEnd?lastRow():Math.min(lastRow(),a.link.dest);
